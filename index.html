@@ -205,8 +205,8 @@
         <p>体积上限：上行 <span class="text-info">62,500 m3</span> / 下行 <span class="text-info">375,000 m3</span></p>
     </div>
 
-    <div class="company-copy" onclick="copyTextFromStr('Mandatory Collateral')">
-        <div class="company-name">Mandatory Collateral</div>
+    <div class="company-copy" onclick="copyTextFromStr('LP Sweeper')">
+        <div class="company-name">LP Sweeper</div>
         <div class="copy-hint">点击复制快递公司名字</div>
     </div>
 
@@ -215,18 +215,12 @@
         <select id="routeSelect" onchange="calculate()">
                 <option value="" disabled>-- 请选择运输路线 --</option>
                 <optgroup label="上行">
-                    <option value="up">4F9Y-3 >> 吉他</option>
-                    <option value="up">MTO2-2 >> 吉他</option>
-                    <option value="up">PF-QHK >> 吉他</option>
+                    <option value="up">6-8QLA - daily >> 吉他</option>
+                    <option value="up">C6CG-W - Celestial Palace HQ >> 吉他</option>
                 </optgroup>
                 <optgroup label="下行">
-                    <option value="down" selected>吉他 >> 4F9Y-3</option>
-                    <option value="down">吉他 >> MTO2-2</option>
-                    <option value="down">吉他 >> PF-QHK</option>
-                </optgroup>
-                <optgroup label="00">
-                    <option value="down_deep">MTO2-2 >> 4F9Y-3</option>
-                    <option value="down_deep">PF-QHK >> MTO2-2</option>
+                    <option value="down" selected>吉他 >> 6-8QLA - daily</option>
+                    <option value="down">吉他 >> C6CG-W - Celestial Palace HQ</option>
                 </optgroup>
             </select>
     </div>

@@ -1,412 +1,439 @@
-
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EVE 快递计价器 - Mandatory Collateral</title>
-    <style>
-        :root {
-            --bg-color: #121212;
-            --panel-bg: #222222;
-            --text-color: #e0e0e0;
-            --highlight: #f0ad4e;
-            --border: #444;
-            --danger: #d9534f;
-            --success: #5cb85c;
-        }
-
-        body {
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            margin: 0;
-            padding: 20px;
-            display: flex;
-            justify-content: center;
-            min-height: 100vh;
-        }
-
-        .container {
-            width: 100%;
-            max-width: 600px;
-            background-color: rgba(30, 30, 30, 0.95);
-            border: 1px solid var(--border);
-            box-shadow: 0 0 20px rgba(0,0,0,0.8);
-            padding: 20px;
-            border-radius: 4px;
-        }
-
-        h1 {
-            text-align: center;
-            color: var(--highlight);
-            font-size: 1.5rem;
-            margin-bottom: 20px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 10px;
-        }
-
-        .notice-box {
-            background-color: rgba(217, 83, 79, 0.08);
-            border-left: 4px solid var(--danger);
-            padding: 12px 14px;
-            margin-bottom: 20px;
-            font-size: 0.88rem;
-            line-height: 1.7;
-        }
-        .notice-box p { margin: 3px 0; }
-        .text-danger { color: var(--danger); font-weight: bold; }
-        .text-info { color: #5bc0de; }
-        .divider { border-top: 1px solid #444; margin: 7px 0; }
-
-        .form-group { margin-bottom: 15px; }
-
-        label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: bold;
-            color: #aaa;
-            font-size: 0.9rem;
-        }
-
-
-        select, input[type="text"] {
-            width: 100%;
-            padding: 10px;
-            background-color: #111;
-            border: 1px solid var(--border);
-            color: white;
-            font-size: 1rem;
-            box-sizing: border-box;
-        }
-
-        select:focus, input:focus {
-            outline: none;
-            border-color: var(--highlight);
-        }
-
-        .collateral-section {
-            background-color: #222;
-            padding: 10px;
-            border: 1px dashed #555;
-            margin-top: 10px;
-        }
-        
-        .checkbox-wrapper {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 10px;
-            cursor: pointer;
-        }
-
-        .result-panel {
-            background-color: #222;
-            border-top: 2px solid var(--highlight);
-            padding: 15px;
-            margin-top: 20px;
-        }
-
-        .result-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 8px;
-            font-size: 0.95rem;
-        }
-
-        .total-row {
-            margin-top: 10px;
-            padding-top: 10px;
-            border-top: 1px solid #444;
-            font-size: 1.2rem;
-            font-weight: bold;
-            color: var(--highlight);
-        }
-
-        .click-to-copy {
-            cursor: pointer;
-            padding: 2px 6px;
-            border-radius: 3px;
-            transition: background 0.2s;
-            user-select: all;
-        }
-        .click-to-copy:hover {
-            background-color: rgba(240, 173, 78, 0.2);
-        }
-        .click-to-copy:active {
-            background-color: rgba(240, 173, 78, 0.4);
-        }
-
-        .copy-hint-inline {
-            text-align: center;
-            font-size: 0.85rem;
-            color: var(--highlight);
-            margin-top: 8px;
-            opacity: 0;
-            transition: opacity 0.3s;
-            cursor: pointer;
-            user-select: none;
-        }
-        .copy-hint-inline.show { opacity: 1; }
-        .copy-hint-inline:hover { text-decoration: underline; }
-
-        .company-copy {
-            margin-top: 25px;
-            text-align: center;
-            padding: 15px;
-            background: #333;
-            border-radius: 4px;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-        .company-copy:hover { background: #444; }
-        .company-name {
-            font-size: 1.2rem;
-            font-weight: bold;
-            color: white;
-            letter-spacing: 1px;
-        }
-        .copy-hint {
-            font-size: 0.8rem;
-            color: #aaa;
-            margin-top: 5px;
-        }
-
-        #toastMsg {
-            position: fixed;
-            top: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: var(--success);
-            color: white;
-            padding: 10px 20px;
-            border-radius: 4px;
-            display: none;
-            z-index: 100;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EVE 钱包日志 · 当日收益统计</title>
+<style>
+  :root {
+    --bg: #0b0f16;
+    --panel: #121a24;
+    --panel2: #182430;
+    --border: #233240;
+    --text: #dbe4ee;
+    --muted: #8aa0b4;
+    --accent: #2fd6c4;
+    --gold: #f0b64a;
+    --green: #35c68d;
+    --red: #ef5b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; color: #fff; }
+  h1 .dot { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; line-height: 1.6; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  textarea {
+    width: 100%;
+    min-height: 190px;
+    background: #0e141c;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    font-family: "Consolas", "Microsoft YaHei", monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  button {
+    background: #1b2a38;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 16px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #062018; border-color: var(--accent); font-weight: 600; }
+  .toolbar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .toolbar label { color: var(--muted); font-size: 13px; }
+  select {
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+  .toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .stat .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .stat .value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .value.income { color: var(--green); }
+  .stat .value.expense { color: var(--red); }
+  .stat .value.net-pos { color: var(--green); }
+  .stat .value.net-neg { color: var(--red); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; background: var(--panel2); }
+  tbody tr:hover { background: rgba(47,214,196,0.04); }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+  .num { font-variant-numeric: tabular-nums; }
+  .section-title { font-size: 15px; font-weight: 600; margin: 0 0 10px; color: #fff; }
+  .section-title .tag { color: var(--accent); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) {
+    .cards { grid-template-columns: 1fr; }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+  .empty { color: var(--muted); text-align: center; padding: 24px; }
+  .hint { color: var(--muted); font-size: 12px; }
+  .foot { margin-top: 24px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+  details { margin-top: 4px; }
+  summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+</style>
 </head>
 <body>
+<div class="wrap">
+  <h1>EVE 钱包日志 · <span class="dot">当日收益统计</span></h1>
+  <div class="sub">
+    打开游戏内 钱包 → 日志（Wallet → Journal），Ctrl+A 全选、Ctrl+C 复制，粘贴到下方即可自动汇总。<br>
+    按日期分组，展示收入 / 支出 / 结余，并按类别与角色拆分。
+  </div>
 
-<div id="toastMsg">已复制到剪贴板！</div>
+  <div class="card">
+    <textarea id="input" placeholder="在此粘贴钱包日志（制表符分隔），例如：&#10;2026.12.20 07:59&#9;追击赏金&#9;3,829,743 星币&#9;127,805,315 星币&#9;[原因] White Cat CN因在39P-1J*击毁海盗而获得追击赏金"></textarea>
+    <div class="btn-row">
+      <button class="primary" id="btnParse">解析并统计</button>
+      <button id="btnSample">填入示例</button>
+      <button id="btnClear">清空</button>
+    </div>
+    <div class="hint" id="hint" style="margin-top:8px;"></div>
+  </div>
 
-<div class="container">
-    <h1>天宫快递合同计算器</h1>
-
-    <div class="notice-box">
-        <p><span class="text-danger">严禁在合同中加入集装箱</span> </p>
-        <p>建议合同时间设为 <span class="text-info">28 天</span>，确保送达。</p>
-        <div class="divider"></div>
-        <p>单价 <span class="text-info">1,200.00 ISK/m3</span> | 保险金：上行 1.00% / 下行 0.50%</p>
-        <p>体积上限：上行 <span class="text-info">62,500 m3</span> / 下行 <span class="text-info">375,000 m3</span></p>
+  <div id="results" style="display:none;">
+    <div class="toolbar">
+      <label>选择日期</label>
+      <select id="dateSelect"></select>
+      <label class="toggle"><input type="checkbox" id="excludeDonation"> 排除玩家捐助（内部转账）</label>
     </div>
 
-    <div class="company-copy" onclick="copyTextFromStr('LP Sweeper')">
-        <div class="company-name">LP Sweeper</div>
-        <div class="copy-hint">点击复制快递公司名字</div>
+    <div class="cards">
+      <div class="stat"><div class="label">收入合计</div><div class="value income" id="sumIncome">0</div></div>
+      <div class="stat"><div class="label">支出合计</div><div class="value expense" id="sumExpense">0</div></div>
+      <div class="stat"><div class="label">结余</div><div class="value net-pos" id="sumNet">0</div></div>
     </div>
 
-    <div class="form-group">
-        <label for="routeSelect">选择路线</label>
-        <select id="routeSelect" onchange="calculate()">
-                <option value="" disabled>-- 请选择运输路线 --</option>
-                <optgroup label="上行">
-                    <option value="up">6-8QLA - daily >> 吉他</option>
-                    <option value="up">C6CG-W - Celestial Palace HQ >> 吉他</option>
-                </optgroup>
-                <optgroup label="下行">
-                    <option value="down" selected>吉他 >> 6-8QLA - daily</option>
-                    <option value="down">吉他 >> C6CG-W - Celestial Palace HQ</option>
-                </optgroup>
-            </select>
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">收入明细 <span class="tag">+</span></div>
+        <table>
+          <thead><tr><th>类别</th><th>笔数</th><th>金额（星币）</th></tr></thead>
+          <tbody id="incomeBody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="section-title">支出明细 <span class="tag">−</span></div>
+        <table>
+          <thead><tr><th>类别</th><th>笔数</th><th>金额（星币）</th></tr></thead>
+          <tbody id="expenseBody"></tbody>
+        </table>
+      </div>
     </div>
 
-    <div class="form-group">
-        <label for="volumeInput">货物体积 (m3)</label>
-        <input type="text" id="volumeInput" placeholder="请输入总体积..." inputmode="decimal" autocomplete="off">
-        <div id="volWarning" style="color: var(--danger); font-size: 0.8rem; margin-top: 5px; display: none;">
-            警告：超出该方向最大运载限制！
-        </div>
+    <div class="card">
+      <div class="section-title">按角色汇总</div>
+      <table>
+        <thead><tr><th>角色</th><th>收入</th><th>支出</th><th>结余</th><th>笔数</th></tr></thead>
+        <tbody id="charBody"></tbody>
+      </table>
     </div>
 
-    <div class="collateral-section">
-        <label class="checkbox-wrapper">
-            <input type="checkbox" id="collateralCheck" onchange="toggleCollateral()">
-            <span>添加保证金</span>
-        </label>
-        
-        <div id="collateralInputGroup" style="display: none;">
-            <label for="collateralValue">保证金金额 (ISK)</label>
-            <input type="text" id="collateralValue" placeholder="填写物品当前市场价值" inputmode="decimal" autocomplete="off">
-            <div style="font-size: 0.8rem; color: #888; margin-top: 5px;">
-                * 仅在物品价值较高时建议填写
-            </div>
-        </div>
+    <div class="card">
+      <details>
+        <summary>查看当日全部交易明细</summary>
+        <table style="margin-top:10px;">
+          <thead><tr><th>时间</th><th>类型</th><th>角色</th><th>金额</th><th>余额</th><th>说明</th></tr></thead>
+          <tbody id="detailBody"></tbody>
+        </table>
+      </details>
     </div>
+  </div>
 
-    <div class="result-panel">
-        <div class="result-row">
-            <span>基础运费 (1,200.00/m3):</span>
-            <span id="basePriceDisplay" class="click-to-copy" onclick="copyText('basePriceDisplay')">0.00</span>
-        </div>
-        <div class="result-row" id="insuranceRow" style="display: none; color: #aaa;">
-            <span>保险费用 (<span id="insRateDisplay">0.00%</span>):</span>
-            <span id="insurancePriceDisplay" class="click-to-copy" onclick="copyText('insurancePriceDisplay')">0.00</span>
-        </div>
-        <div class="result-row total-row">
-            <span>奖励:</span>
-            <span id="totalPriceDisplay" class="click-to-copy" onclick="copyText('totalPriceDisplay')">0.00</span>
-        </div>
-        <div id="copyHint" class="copy-hint-inline" onclick="copyText('totalPriceDisplay')">
-            点击数字即可复制奖励金额
-        </div>
-    </div>
-
+  <div class="foot">本工具完全在浏览器本地运行，数据不会上传。支持 EVE 中文服钱包日志格式（制表符分隔，金额后缀可为「星币」或「ISK」）。</div>
 </div>
 
 <script>
-    const BASE_RATE = 1200;
-    const MAX_VOL_UP = 62500;
-    const MAX_VOL_DOWN = 375000;
+// ---------- 纯解析逻辑（不依赖 DOM） ----------
+function parseAmount(s) {
+  if (s == null) return 0;
+  const cleaned = String(s).replace(/[^\d-]/g, '');
+  if (!cleaned) return 0;
+  const n = parseInt(cleaned, 10);
+  return isNaN(n) ? 0 : n;
+}
 
-    function formatNumber(num) {
-        if (num === null || num === undefined || isNaN(num)) return '0.00';
-        return Number(num).toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        });
+function parseDateTime(s) {
+  const m = String(s).match(/(\d{4})[.\/-](\d{2})[.\/-](\d{2})\s+(\d{2}:\d{2})/);
+  if (m) return { date: m[1] + '.' + m[2] + '.' + m[3], time: m[4] };
+  const m2 = String(s).match(/(\d{4})[.\/-](\d{2})[.\/-](\d{2})/);
+  if (m2) return { date: m2[1] + '.' + m2[2] + '.' + m2[3], time: '' };
+  return null;
+}
+
+function extractOwner(desc, amount) {
+  if (!desc) return null;
+  // 玩家捐助：按金额正负判断是「转出方」还是「转入方」的钱包
+  const donate = desc.match(/(.+?)\s*将现金存入\s*(.+?)\s*的账户/);
+  if (donate) {
+    return amount < 0 ? donate[1].trim() : donate[2].trim();
+  }
+  const patterns = [
+    /\[原因\]\s*(.+?)\s*因在/,
+    /(.+?)\s*完成星空会每日目标/,
+    /赏金池转移给\s*(.+?)\s*$/,
+    /市场：.+?从\s*(.+?)\s*那里购买了物品/,
+    /(.+?)\s*授权的市场契约金/,
+    /(.+?)\s*为飞船.+?投保/,
+    /对\s*(.+?)\s*保险赔付/,
+    /对\s*(.+?)\s*的服务给予报酬/,
+    /搭建行星设施：\s*(.+?)\s*$/,
+    /由\s*(.+?)\s*从.+?出口/,
+    /给予\s*(.+?)\s*的任务酬劳/,
+  ];
+  for (const re of patterns) {
+    const m = desc.match(re);
+    if (m && m[1] && m[1].trim()) return m[1].trim();
+  }
+  return null;
+}
+
+function parseLine(raw) {
+  const line = raw.trim();
+  if (!line) return null;
+  let dtRaw, type, amountStr, balanceStr, desc;
+  const parts = line.split('\t');
+  if (parts.length >= 4) {
+    dtRaw = parts[0].trim();
+    type = parts[1].trim();
+    amountStr = parts[2];
+    balanceStr = parts[3] || '';
+    desc = parts.slice(4).join('\t').trim();
+  } else {
+    // 兜底：把空格分隔的粘贴也尽量解析
+    const m = line.match(/^(\d{4}[.\/-]\d{2}[.\/-]\d{2}\s+\d{2}:\d{2})\s+(.+?)\s+(-?[\d,]+)\s*(?:星币|ISK)\s+(-?[\d,]+)\s*(?:星币|ISK)\s*(.*)$/);
+    if (!m) return null;
+    dtRaw = m[1].trim();
+    type = m[2].trim();
+    amountStr = m[3];
+    balanceStr = m[4];
+    desc = m[5].trim();
+  }
+  const dt = parseDateTime(dtRaw);
+  if (!dt || !type) return null;
+  return { date: dt.date, time: dt.time, type: type, amount: parseAmount(amountStr), balance: parseAmount(balanceStr), desc: desc };
+}
+
+function parseLog(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const txs = [];
+  let currentOwner = null;
+  for (const raw of lines) {
+    const t = parseLine(raw);
+    if (!t) continue;
+    const owner = extractOwner(t.desc, t.amount);
+    if (owner) { t.owner = owner; currentOwner = owner; }
+    else { t.owner = currentOwner || '未识别'; }
+    txs.push(t);
+  }
+  return txs;
+}
+
+function fmt(n) {
+  const neg = n < 0;
+  const abs = Math.abs(n);
+  return (neg ? '-' : '') + abs.toLocaleString('en-US');
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (ch) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+  });
+}
+
+// ---------- 状态与渲染 ----------
+let state = { txs: [], dates: [] };
+
+function rebuildDates() {
+  const set = new Set(state.txs.map(function (t) { return t.date; }));
+  state.dates = Array.from(set).sort().reverse();
+  const sel = document.getElementById('dateSelect');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  for (const d of state.dates) {
+    const opt = document.createElement('option');
+    opt.value = d;
+    opt.textContent = d;
+    sel.appendChild(opt);
+  }
+  if (state.dates.length === 0) return;
+  sel.value = (prev && state.dates.indexOf(prev) >= 0) ? prev : state.dates[0];
+}
+
+function render() {
+  const date = document.getElementById('dateSelect').value;
+  const excludeDonation = document.getElementById('excludeDonation').checked;
+  let txs = state.txs.filter(function (t) { return t.date === date; });
+  if (excludeDonation) txs = txs.filter(function (t) { return t.type !== '玩家捐助'; });
+
+  let income = 0, expense = 0;
+  const catInc = new Map(), catExp = new Map();
+  const chars = new Map();
+
+  for (const t of txs) {
+    if (t.amount > 0) {
+      income += t.amount;
+      catInc.set(t.type, (catInc.get(t.type) || 0) + t.amount);
+    } else if (t.amount < 0) {
+      expense += t.amount;
+      catExp.set(t.type, (catExp.get(t.type) || 0) + t.amount);
     }
+    const key = t.owner || '未识别';
+    if (!chars.has(key)) chars.set(key, { income: 0, expense: 0, count: 0 });
+    const c = chars.get(key);
+    c.count++;
+    if (t.amount > 0) c.income += t.amount; else c.expense += t.amount;
+  }
+  const net = income + expense;
 
-    function parseNumber(str) {
-        if (!str) return 0;
-        const cleaned = String(str).replace(/,/g, '');
-        const n = parseFloat(cleaned);
-        return isNaN(n) ? 0 : n;
-    }
+  document.getElementById('sumIncome').textContent = fmt(income) + ' 星币';
+  document.getElementById('sumExpense').textContent = fmt(expense) + ' 星币';
+  const netEl = document.getElementById('sumNet');
+  netEl.textContent = fmt(net) + ' 星币';
+  netEl.className = 'value ' + (net >= 0 ? 'net-pos' : 'net-neg');
 
-    function formatInputValue(str) {
-        if (!str) return '';
-        const cleaned = String(str).replace(/,/g, '');
-        if (!/^\d*\.?\d*$/.test(cleaned)) return str;
-        if (cleaned === '' || cleaned === '.') return cleaned;
-        const num = parseFloat(cleaned);
-        if (isNaN(num)) return '';
-        return formatNumber(num);
-    }
+  // 收入表
+  const incBody = document.getElementById('incomeBody');
+  incBody.innerHTML = '';
+  const incSorted = Array.from(catInc.entries()).sort(function (a, b) { return b[1] - a[1]; });
+  if (incSorted.length === 0) {
+    incBody.innerHTML = '<tr><td colspan="3" class="empty">无收入记录</td></tr>';
+  }
+  for (const pair of incSorted) {
+    const cat = pair[0], amt = pair[1];
+    const cnt = txs.filter(function (t) { return t.type === cat && t.amount > 0; }).length;
+    incBody.insertAdjacentHTML('beforeend',
+      '<tr><td>' + esc(cat) + '</td><td class="num">' + cnt + '</td><td class="num pos">+' + fmt(amt) + '</td></tr>');
+  }
 
-    function toggleCollateral() {
-        const isChecked = document.getElementById('collateralCheck').checked;
-        const inputGroup = document.getElementById('collateralInputGroup');
-        inputGroup.style.display = isChecked ? 'block' : 'none';
-        if (!isChecked) {
-            document.getElementById('collateralValue').value = '';
-        }
-        calculate();
-    }
+  // 支出表
+  const expBody = document.getElementById('expenseBody');
+  expBody.innerHTML = '';
+  const expSorted = Array.from(catExp.entries()).sort(function (a, b) { return a[1] - b[1]; });
+  if (expSorted.length === 0) {
+    expBody.innerHTML = '<tr><td colspan="3" class="empty">无支出记录</td></tr>';
+  }
+  for (const pair of expSorted) {
+    const cat = pair[0], amt = pair[1];
+    const cnt = txs.filter(function (t) { return t.type === cat && t.amount < 0; }).length;
+    expBody.insertAdjacentHTML('beforeend',
+      '<tr><td>' + esc(cat) + '</td><td class="num">' + cnt + '</td><td class="num neg">' + fmt(amt) + '</td></tr>');
+  }
 
-    function calculate() {
-        const routeSelect = document.getElementById('routeSelect');
-        const routeType = routeSelect.value;
-        const volume = parseNumber(document.getElementById('volumeInput').value);
-        const hasCollateral = document.getElementById('collateralCheck').checked;
-        const collateralAmount = parseNumber(document.getElementById('collateralValue').value);
+  // 角色表
+  const charBody = document.getElementById('charBody');
+  charBody.innerHTML = '';
+  const charSorted = Array.from(chars.entries()).sort(function (a, b) {
+    return (b[1].income + b[1].expense) - (a[1].income + a[1].expense);
+  });
+  if (charSorted.length === 0) {
+    charBody.innerHTML = '<tr><td colspan="5" class="empty">无记录</td></tr>';
+  }
+  for (const pair of charSorted) {
+    const name = pair[0], c = pair[1];
+    const cnet = c.income + c.expense;
+    charBody.insertAdjacentHTML('beforeend',
+      '<tr><td>' + esc(name) + '</td>' +
+      '<td class="num pos">' + (c.income ? fmt(c.income) : '0') + '</td>' +
+      '<td class="num neg">' + (c.expense ? fmt(c.expense) : '0') + '</td>' +
+      '<td class="num ' + (cnet >= 0 ? 'pos' : 'neg') + '">' + fmt(cnet) + '</td>' +
+      '<td class="num">' + c.count + '</td></tr>');
+  }
 
+  // 明细表（按时间倒序）
+  const detailBody = document.getElementById('detailBody');
+  detailBody.innerHTML = '';
+  const sorted = txs.slice().sort(function (a, b) {
+    if (a.time < b.time) return 1;
+    if (a.time > b.time) return -1;
+    return 0;
+  });
+  for (const t of sorted) {
+    detailBody.insertAdjacentHTML('beforeend',
+      '<tr><td class="num">' + (t.time || '--') + '</td>' +
+      '<td>' + esc(t.type) + '</td>' +
+      '<td>' + esc(t.owner || '') + '</td>' +
+      '<td class="num ' + (t.amount >= 0 ? 'pos' : 'neg') + '">' + (t.amount >= 0 ? '+' : '') + fmt(t.amount) + '</td>' +
+      '<td class="num">' + fmt(t.balance) + '</td>' +
+      '<td style="text-align:left;">' + esc(t.desc) + '</td></tr>');
+  }
+}
 
-        const volWarning = document.getElementById('volWarning');
-        let isOverLimit = false;
+function run(text) {
+  state.txs = parseLog(text);
+  if (state.txs.length === 0) {
+    document.getElementById('hint').textContent = '未识别到有效交易记录，请确认格式（制表符分隔：日期时间 / 类型 / 金额 / 余额 / 说明）。';
+    document.getElementById('results').style.display = 'none';
+    return;
+  }
+  const days = new Set(state.txs.map(function (t) { return t.date; })).size;
+  document.getElementById('hint').textContent = '已解析 ' + state.txs.length + ' 条交易记录，共 ' + days + ' 天。';
+  rebuildDates();
+  render();
+  document.getElementById('results').style.display = 'block';
+}
 
-        if (routeType === 'up') {
-            if (volume > MAX_VOL_UP) isOverLimit = true;
-        } else if (routeType === 'down' || routeType === 'down_deep') {
-            if (volume > MAX_VOL_DOWN) isOverLimit = true;
-        }
-        volWarning.style.display = isOverLimit ? 'block' : 'none';
+// ---------- 示例数据 ----------
+const SAMPLE = [
+  "2026.12.20 07:59\t追击赏金\t3,829,743 星币\t127,805,315 星币\t[原因] XXXX因在XXXXJ*击毁海盗而获得追击赏金"
 
-        const basePrice = volume * BASE_RATE;
+].join('\n');
 
-        let insuranceRate = 0;
-        let insurancePrice = 0;
+// ---------- 事件绑定 ----------
+document.getElementById('btnParse').addEventListener('click', function () {
+  run(document.getElementById('input').value);
+});
+document.getElementById('btnClear').addEventListener('click', function () {
+  document.getElementById('input').value = '';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('hint').textContent = '';
+  state = { txs: [], dates: [] };
+});
+document.getElementById('btnSample').addEventListener('click', function () {
+  document.getElementById('input').value = SAMPLE;
+  run(SAMPLE);
+});
+document.getElementById('dateSelect').addEventListener('change', render);
+document.getElementById('excludeDonation').addEventListener('change', render);
 
-        if (hasCollateral && collateralAmount > 0) {
-            if (routeType === 'up') {
-                insuranceRate = 0.01;
-            } else if (routeType === 'down' || routeType === 'down_deep') {
-                insuranceRate = 0.005;
-            }
-            insurancePrice = collateralAmount * insuranceRate;
-            document.getElementById('insuranceRow').style.display = 'flex';
-            document.getElementById('insRateDisplay').innerText = (insuranceRate * 100).toFixed(2) + '%';
-            document.getElementById('insurancePriceDisplay').innerText = formatNumber(insurancePrice);
-        } else {
-            document.getElementById('insuranceRow').style.display = 'none';
-        }
-
-        const total = basePrice + insurancePrice;
-        document.getElementById('basePriceDisplay').innerText = formatNumber(basePrice);
-        document.getElementById('totalPriceDisplay').innerText = formatNumber(total);
-    }
-
-
-    function copyText(elementId) {
-        const text = document.getElementById(elementId).innerText;
-        copyTextFromStr(text);
-    }
-
-    function copyTextFromStr(text) {
-        navigator.clipboard.writeText(text).then(() => {
-            const toast = document.getElementById('toastMsg');
-            toast.style.display = 'block';
-            setTimeout(() => { toast.style.display = 'none'; }, 1500);
-        }).catch(() => {
-            alert('复制失败，请手动复制');
-        });
-    }
-
-    function bindInputFormatter(id) {
-        const el = document.getElementById(id);
-        let composing = false;
-        let blurTimer = null;
-
-        el.addEventListener('compositionstart', () => { composing = true; });
-        el.addEventListener('compositionend', () => {
-            composing = false;
-            calculate();
-        });
-
-        el.addEventListener('input', () => {
-            if (composing) return;
-            const raw = el.value.replace(/[^0-9.]/g, '');
-            if (raw !== el.value) el.value = raw;
-            document.getElementById('copyHint').classList.remove('show');
-            calculate();
-        });
-
-        el.addEventListener('blur', () => {
-            el.value = formatInputValue(el.value);
-            clearTimeout(blurTimer);
-            blurTimer = setTimeout(() => {
-                const totalText = document.getElementById('totalPriceDisplay').innerText;
-                if (totalText !== '0.00') {
-                    document.getElementById('copyHint').classList.add('show');
-                }
-            }, 300);
-        });
-
-        el.addEventListener('focus', () => {
-            document.getElementById('copyHint').classList.remove('show');
-            clearTimeout(blurTimer);
-        });
-    }
-
-    window.onload = function() {
-        bindInputFormatter('volumeInput');
-        bindInputFormatter('collateralValue');
-        calculate();
-    }
+document.getElementById('input').addEventListener('paste', function () {
+  setTimeout(function () { run(document.getElementById('input').value); }, 0);
+});
+let debounceTimer = null;
+document.getElementById('input').addEventListener('input', function () {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(function () { run(document.getElementById('input').value); }, 400);
+});
 </script>
 </body>
 </html>

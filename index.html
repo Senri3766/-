@@ -107,15 +107,13 @@
 <div class="wrap">
   <h1>EVE 钱包日志 · <span class="dot">当日收益统计</span></h1>
   <div class="sub">
-    打开游戏内 钱包 → 日志（Wallet → Journal），Ctrl+A 全选、Ctrl+C 复制，粘贴到下方即可自动汇总。<br>
-    按日期分组，展示收入 / 支出 / 结余，并按类别与角色拆分。
+    打开游戏内 钱包 → 日志（Wallet → Journal），<b>Ctrl+A 全选 → Ctrl+C 复制</b>，粘贴到下方即可自动汇总当日收益。
   </div>
 
   <div class="card">
-    <textarea id="input" placeholder="在此粘贴钱包日志（制表符分隔），例如：&#10;2026.12.20 07:59&#9;追击赏金&#9;3,829,743 星币&#9;127,805,315 星币&#9;[原因] White Cat CN因在39P-1J*击毁海盗而获得追击赏金"></textarea>
+    <textarea id="input" placeholder="在此粘贴钱包日志（打开游戏内 钱包 → 日志，Ctrl+A 全选，Ctrl+C 复制后粘贴到这里）"></textarea>
     <div class="btn-row">
       <button class="primary" id="btnParse">解析并统计</button>
-      <button id="btnSample">填入示例</button>
       <button id="btnClear">清空</button>
     </div>
     <div class="hint" id="hint" style="margin-top:8px;"></div>
@@ -403,11 +401,6 @@ function run(text) {
   document.getElementById('results').style.display = 'block';
 }
 
-// ---------- 示例数据 ----------
-const SAMPLE = [
-  "2026.12.20 07:59\t追击赏金\t3,829,743 星币\t127,805,315 星币\t[原因] XXXX因在XXXXJ*击毁海盗而获得追击赏金"
-
-].join('\n');
 
 // ---------- 事件绑定 ----------
 document.getElementById('btnParse').addEventListener('click', function () {
@@ -419,10 +412,7 @@ document.getElementById('btnClear').addEventListener('click', function () {
   document.getElementById('hint').textContent = '';
   state = { txs: [], dates: [] };
 });
-document.getElementById('btnSample').addEventListener('click', function () {
-  document.getElementById('input').value = SAMPLE;
-  run(SAMPLE);
-});
+
 document.getElementById('dateSelect').addEventListener('change', render);
 document.getElementById('excludeDonation').addEventListener('change', render);
 

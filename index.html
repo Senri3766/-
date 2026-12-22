@@ -134,7 +134,7 @@
     <div class="toolbar">
       <label>选择日期</label>
       <select id="dateSelect"></select>
-      <label class="toggle"><input type="checkbox" id="excludeDonation"> 排除玩家捐助（内部转账）</label>
+      <label class="toggle"><input type="checkbox" id="excludeDonation"> 排除玩家捐助（转给外部玩家）</label>
     </div>
 
     <div class="cards">
@@ -225,6 +225,12 @@ function extractOwner(desc, amount) {
     if (m && m[1] && m[1].trim()) return m[1].trim();
   }
   return null;
+}
+
+function extractDonationRecipient(desc) {
+  if (!desc) return null;
+  const m = desc.match(/(.+?)\s*将现金存入\s*(.+?)\s*的账户/);
+  return m ? m[2].trim() : null;
 }
 
 function parseLine(raw) {
@@ -421,7 +427,14 @@ function render() {
   const date = document.getElementById('dateSelect').value;
   const excludeDonation = document.getElementById('excludeDonation').checked;
   let txs = state.txs.filter(function (t) { return t.date === date; });
-  if (excludeDonation) txs = txs.filter(function (t) { return t.type !== '玩家捐助'; });
+  if (excludeDonation) {
+    const recorded = new Set(state.txs.map(function (t) { return t.owner; }));
+    txs = txs.filter(function (t) {
+      if (t.type !== '玩家捐助') return true;
+      const recipient = extractDonationRecipient(t.desc);
+      return recipient !== null && recorded.has(recipient);
+    });
+  }
 
   let income = 0, expense = 0;
   const catInc = new Map(), catExp = new Map();

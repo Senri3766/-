@@ -388,27 +388,24 @@ async function runAppraisal() {
     for (let w = 0; w < CONCURRENCY; w++) workers.push(worker());
     await Promise.all(workers);
 
-    // 3. 汇总渲染
-    let total = 0, priced = 0, rows = '';
+    // 3. 汇总（不逐项列出明细）
+    let total = 0, priced = 0, failed = 0;
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const r = result[i];
       if (!r || r.err) {
-        rows += '<tr><td class="num">' + item.qty + '</td><td>' + esc(item.name) + '</td><td colspan="2" style="text-align:left;" class="hint">' + (r ? r.err : '未解析') + '</td></tr>';
+        failed++;
       } else {
-        const subtotal = r.unit * item.qty;
-        total += subtotal;
+        total += r.unit * item.qty;
         priced++;
-        rows += '<tr><td class="num">' + item.qty + '</td><td>' + esc(item.name) + '</td><td class="num">' + appraisalFmt(r.unit) + '</td><td class="num pos">' + appraisalFmt(subtotal) + '</td></tr>';
       }
     }
 
     appraisalValue = total;
     appraisalCount = priced;
     resultArea.innerHTML =
-      '<table style="margin-top:10px;"><thead><tr><th>数量</th><th>物品</th><th>单价(90%)</th><th>总价</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-      '<div class="section-title" style="margin-top:12px;">估价总额：<span class="tag">' + appraisalFmt(total) + ' 星币</span></div>' +
-      '<div class="hint" style="margin-top:4px;">共 ' + items.length + ' 种物品，成功估价 ' + priced + ' 种；空数量按 1 件计。</div>';
+      '<div class="section-title" style="margin-top:4px;">估价总额：<span class="tag">' + appraisalFmt(total) + ' 星币</span></div>' +
+      '<div class="hint" style="margin-top:4px;">共 ' + items.length + ' 种物品，成功估价 ' + priced + ' 种' + (failed > 0 ? '，未识别 ' + failed + ' 种' : '') + '；空数量按 1 件计。</div>';
     render();
   } catch (e) {
     resultArea.innerHTML = '<span class="hint">请求 ESI 失败：' + esc(e.message) + '</span>';

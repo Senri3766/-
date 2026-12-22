@@ -542,7 +542,7 @@ function render() {
 function run(text) {
   state.txs = parseLog(text);
   if (state.txs.length === 0) {
-    document.getElementById('hint').textContent = '未识别到有效交易记录，请确认格式（制表符分隔：日期时间 / 类型 / 金额 / 余额 / 说明）。';
+    document.getElementById('hint').textContent = '未识别到有效交易记录，请从游戏内 钱包 → 交易 Ctrl+A 全选，Ctrl+C 复制后粘贴到这里';
     document.getElementById('results').style.display = 'none';
     return;
   }

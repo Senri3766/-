@@ -179,6 +179,7 @@
   <div class="foot">本工具完全在浏览器本地运行，数据不会上传。</div>
 </div>
 
+<script src="eve-types-zh.js"></script>
 <script>
 // ---------- 纯解析逻辑（不依赖 DOM） ----------
 function parseAmount(s) {
@@ -334,19 +335,29 @@ async function runAppraisal() {
   }
 
   try {
-    // 1. 批量解析 type_id（language=zh 以匹配中文物品名）
-    const idsRes = await fetch(ESI_BASE_URL + '/universe/ids/?datasource=tranquility&language=zh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(items.map(function (i) { return i.name; }))
-    });
-    const idsData = await idsRes.json();
-    if (idsData.inventory_types) {
-      for (const type of idsData.inventory_types) {
-        for (const it of items) {
-          if (it.name === type.name) it.typeId = type.id;
+    // 1. 解析 type_id：优先用本地中文映射表（完整、可靠），未命中再走 ESI 兜底
+    const TYPES = (typeof EVE_TYPES_ZH !== 'undefined') ? EVE_TYPES_ZH : {};
+    const unresolved = [];
+    for (const it of items) {
+      if (TYPES[it.name]) { it.typeId = TYPES[it.name]; }
+      else { unresolved.push(it.name); }
+    }
+    if (unresolved.length > 0) {
+      try {
+        const idsRes = await fetch(ESI_BASE_URL + '/universe/ids/?datasource=tranquility&language=zh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(unresolved)
+        });
+        const idsData = await idsRes.json();
+        if (idsData.inventory_types) {
+          for (const type of idsData.inventory_types) {
+            for (const it of items) {
+              if (!it.typeId && it.name === type.name) it.typeId = type.id;
+            }
+          }
         }
-      }
+      } catch (e) { /* 忽略兜底失败 */ }
     }
 
     // 2. 并发获取吉他买单，取最高买价 × 90%

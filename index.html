@@ -8,7 +8,7 @@
 <style>
 /* =====================================================================
  *  PIP-BOY 3000 MARK IV 主题皮肤（《辐射 4》哔哔小子绿色荧光屏风格）
- *  与「预警」页同一套视觉：荧光绿单色屏 / 灰绿金属机壳 / 反显标题条
+ *  与「预警」页同一套视觉：荧光绿单色屏 / 灰绿金属机壳 / 深色标题条
  *  无扫描线、无常驻动画，只保留静态屏幕暗角与辉光
  * ===================================================================== */
 :root{
@@ -91,21 +91,21 @@ body::before{
 .sub{color:var(--muted); font-size:12.5px; margin:0 0 16px; line-height:1.8}
 .sub b{color:var(--pb-2); font-weight:700}
 
-/* ---------- cards（PIP-BOY 数据面板：荧光绿反显标题条 + 硬边方框） ---------- */
+/* ---------- cards（PIP-BOY 数据面板：深色标题条 + 左侧荧光绿竖条 + 硬边方框） ---------- */
 .card{
   position:relative; border-radius:16px; overflow:hidden; padding:16px; margin-bottom:16px;
   background:linear-gradient(180deg, #07120b 0%, #050c07 100%);
   border:1px solid var(--line-2);
   box-shadow:inset 0 0 34px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.8), 0 0 22px rgba(var(--glow),.07);
 }
-.card-head{display:flex; align-items:center; gap:8px;
-  margin:-16px -16px 14px; padding:9px 14px 9px 15px;
-  background:linear-gradient(180deg, #8cffb8 0%, #2fe07d 100%); color:var(--pb-ink);
-  border-bottom:1px solid #147a44;
-  box-shadow:0 0 18px rgba(var(--glow),.28)}
-.card-head .h-ico{color:var(--pb-ink); display:inline-flex}
-.card-head h3{margin:0; font-family:var(--mono); font-size:12.5px; font-weight:800; letter-spacing:.24em; color:var(--pb-ink)}
-.card-head .h-right{margin-left:auto; font-size:11px; color:rgba(3,21,10,.8); font-family:var(--mono); letter-spacing:.08em; font-weight:700}
+.card-head{display:flex; align-items:center; gap:8px; position:relative;
+  margin:-16px -16px 14px; padding:9px 14px 9px 18px;
+  background:linear-gradient(180deg, #0b1a10 0%, #07120b 100%);
+  border-bottom:1px solid var(--line-2)}
+.card-head::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--pb); box-shadow:0 0 10px rgba(var(--glow),.7)}
+.card-head .h-ico{color:var(--pb); display:inline-flex; filter:drop-shadow(0 0 4px rgba(var(--glow),.5))}
+.card-head h3{margin:0; font-family:var(--mono); font-size:12.5px; font-weight:800; letter-spacing:.24em; color:var(--pb-2); text-shadow:0 0 8px rgba(var(--glow),.45)}
+.card-head .h-right{margin-left:auto; font-size:11px; color:var(--muted); font-family:var(--mono); letter-spacing:.08em}
 
 /* ---------- 输入区 ---------- */
 textarea{
@@ -173,13 +173,13 @@ tbody tr:last-child td{border-bottom:0}
 /* ---------- 小节标题 ---------- */
 .section-title{font-size:14px; font-weight:800; margin:0 0 10px; color:var(--pb); letter-spacing:.06em}
 .section-title .tag{color:var(--pb-2)}
-/* 直接位于卡片内的标题：做成 PIP-BOY 反显标题条 */
-.card > .section-title{display:flex; align-items:center; gap:8px; margin:-16px -16px 12px; padding:9px 14px 9px 15px;
-  font-family:var(--mono); font-size:12.5px; letter-spacing:.22em; color:var(--pb-ink);
-  background:linear-gradient(180deg, #8cffb8 0%, #2fe07d 100%); border-bottom:1px solid #147a44;
-  box-shadow:0 0 18px rgba(var(--glow),.28)}
+/* 直接位于卡片内的标题：同样做成深色标题条 + 左侧荧光绿竖条 */
+.card > .section-title{display:flex; align-items:center; gap:8px; position:relative; margin:-16px -16px 12px; padding:9px 14px 9px 18px;
+  font-family:var(--mono); font-size:12.5px; letter-spacing:.22em; color:var(--pb-2); text-shadow:0 0 8px rgba(var(--glow),.45);
+  background:linear-gradient(180deg, #0b1a10 0%, #07120b 100%); border-bottom:1px solid var(--line-2)}
+.card > .section-title::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--pb); box-shadow:0 0 10px rgba(var(--glow),.7)}
 .card > .section-title .tag{display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; border-radius:4px;
-  background:var(--pb-ink); color:#8cffb8; font-size:12px; letter-spacing:0; line-height:1}
+  border:1px solid var(--line-3); color:var(--pb); background:rgba(var(--glow),.08); font-size:12px; letter-spacing:0; line-height:1; text-shadow:none}
 
 /* ---------- 其他 ---------- */
 .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
@@ -213,7 +213,7 @@ summary::marker{color:var(--pb-3)}
     </svg>
     <div class="brand-text">
       <span class="brand-kicker">VAULT-TEC · ROBCO TERMLINK</span>
-      <h1 class="brand-name">EVE 钱包日志 <span>· 当日收益统计</span></h1>
+      <h1 class="brand-name">EVE 钱包 <span>· 当日收益统计</span></h1>
     </div>
     <span class="pb-model">PIP-BOY 3000 MK IV</span>
   </div>
@@ -229,7 +229,7 @@ summary::marker{color:var(--pb-3)}
   <div class="card">
     <div class="card-head">
       <span class="h-ico"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 6h7M4.5 8.5h7M4.5 11h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
-      <h3>粘贴钱包日志</h3>
+      <h3>钱包日志</h3>
       <span class="h-right">本地解析</span>
     </div>
     <textarea id="input" placeholder="在此粘贴钱包日志（打开游戏内 钱包 → 交易，Ctrl+A 全选，Ctrl+C 复制后粘贴到这里）"></textarea>

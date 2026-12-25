@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EVE Local Alert · 本地频道报警器</title>
+<title>本地频道预警 · 仅报红色敌对</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' fill='%23081209' stroke='%232a5a3e'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%2333ff66' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%2333ff66'/%3E%3C/svg%3E">
 <style>
 /* =====================================================================
@@ -454,7 +454,8 @@ var state = {
   sensitivity: 6,
   soundOn: true,
   volume: 0.8,
-  muted: false,
+  muted: false,          // 已消音（只对消音那一刻的敌对数量生效）
+  mutedBase: 0,          // 消音时的敌对数量；红色数量一变就解除消音并重新开始警报
   stale: false,
   tracks: new Map(),
   nextTrackId: 1,
@@ -708,6 +709,23 @@ var Engine = (function(){
  * ===================================================================== */
 var videoEl, overlayEl, overlayCtx, cropCanvas, cropCtx;
 
+/* 共享窗口选好后，Chrome 会把被选中的窗口抬到最前面；
+   这里把焦点拉回本页面并持续约 2 秒，让用户停留在网页上继续框选，不被选中的窗口盖住 */
+var focusKeeper = null;
+function bringPageToFront(){
+  if(focusKeeper){ clearInterval(focusKeeper); focusKeeper = null; }
+  var until = performance.now() + 2200, stable = 0;
+  function pull(){
+    try { window.focus(); } catch(e){}
+    if(document.hasFocus()) stable++; else stable = 0;
+    if(stable >= 3 || performance.now() > until){
+      if(focusKeeper){ clearInterval(focusKeeper); focusKeeper = null; }
+    }
+  }
+  pull();
+  focusKeeper = setInterval(pull, 160);
+}
+
 function toast(msg, ms){
   var t = $('toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._tm); toast._tm = setTimeout(function(){ t.classList.remove('show'); }, ms || 2400);
@@ -718,6 +736,7 @@ function resetTracking(){
   state.lastIconCount = 0; state.lastMs = 0;
   alarmStop();
   if(state.muted) state.muted = false;
+  state.mutedBase = 0;
 }
 
 /* 目前只有一种画面源：共享的窗口画面（live） */
@@ -743,7 +762,7 @@ async function startShare(){
   var stream = null;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: 30 }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      video: { frameRate: { ideal: 10 }, width: { ideal: 1920 }, height: { ideal: 1080 } },
       audio: false
     });
   } catch(err){
@@ -751,6 +770,7 @@ async function startShare(){
     else toast('无法开始共享：' + (err && err.message ? err.message : err));
     return;
   }
+  bringPageToFront();   /* 选完共享窗口立刻把焦点拉回本页，停留在网页上 */
   stopStreamOnly();
   state.stream = stream;
   videoEl.srcObject = stream;
@@ -1248,11 +1268,22 @@ function evaluateAlarm(){
   var canRing = live && !state.stale && state.soundOn && !!state.region;
   if(threat <= 0){
     if(state.muted) state.muted = false;
+    state.mutedBase = 0;
     alarmStop();
-  } else if(!canRing || state.muted){
-    alarmStop();
-  } else if(!alarm.active){
-    alarmStart();
+  } else {
+    /* 消音只对点击消音那一刻的敌对数量生效：之后红色数量只要发生变化（变多或变少），
+       就立刻解除消音并重新开始一轮警报，不再等清零 */
+    if(state.muted && threat !== state.mutedBase){
+      state.muted = false;
+      state.mutedBase = 0;
+      alarmStop();
+      if(canRing) toast('敌对数量已变化，重新开始警报');
+    }
+    if(!canRing || state.muted){
+      alarmStop();
+    } else if(!alarm.active){
+      alarmStart();
+    }
   }
   renderAlertState();
 }
@@ -1260,9 +1291,10 @@ function evaluateAlarm(){
 function onMuteClick(){
   if(threatCount() <= 0) return;
   state.muted = true;
+  state.mutedBase = threatCount();   // 记住消音时的敌对数量
   alarmStop();
   renderAlertState(); render();
-  toast('本轮已消音 · 敌对清零后自动恢复下一轮报警');
+  toast('已消音 · 红色敌对数量变化后自动重新开始警报');
 }
 
 function onPreviewClick(){
@@ -1329,7 +1361,7 @@ function render(){
 
 function renderAlertState(){
   var el = $('alertState'), tx = $('alertStateText');
-  var c = state.counts, threat = threatCount();
+  var threat = threatCount();
   var live = state.mode === 'live', stale = live && state.stale;
   var tone = 'idle', text = '待命中 · 尚未开始监控';
   if(state.mode === 'none'){
@@ -1343,10 +1375,10 @@ function renderAlertState(){
   } else if(threat <= 0){
     tone = 'armed'; text = '值守中 · 出现红色敌对立即响铃';
   } else if(state.muted){
-    tone = 'muted'; text = '本轮已消音 · 敌对清零后自动恢复下一轮';
+    tone = 'muted'; text = '已消音 · 红色数量变化后自动重新开始警报';
   } else if(alarm.active){
     tone = 'ring';
-    text = '警报中 · 第 ' + alarm.count + ' 次响铃 · 每 3 秒重复（敌对 ' + c.hostile + '）';
+    text = '检测到敌对';
   } else {
     tone = 'armed'; text = '检测到威胁 · 准备响铃';
   }

@@ -4,128 +4,234 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>EVE 钱包日志 · 当日收益统计</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='6' fill='%2305100a' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%232bff8a'/%3E%3C/svg%3E">
 <style>
-  :root {
-    --bg: #0b0f16;
-    --panel: #121a24;
-    --panel2: #182430;
-    --border: #233240;
-    --text: #dbe4ee;
-    --muted: #8aa0b4;
-    --accent: #2fd6c4;
-    --gold: #f0b64a;
-    --green: #35c68d;
-    --red: #ef5b6b;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-  }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
-  h1 { font-size: 22px; margin: 0 0 4px; color: #fff; }
-  h1 .dot { color: var(--accent); }
-  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; line-height: 1.6; }
-  .card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 16px;
-    margin-bottom: 16px;
-  }
-  textarea {
-    width: 100%;
-    min-height: 190px;
-    background: #0e141c;
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px;
-    font-family: "Consolas", "Microsoft YaHei", monospace;
-    font-size: 13px;
-    line-height: 1.5;
-    resize: vertical;
-  }
-  textarea:focus { outline: none; border-color: var(--accent); }
-  .btn-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-  button {
-    background: #1b2a38;
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 16px;
-    cursor: pointer;
-    font-size: 14px;
-  }
-  button:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); color: #062018; border-color: var(--accent); font-weight: 600; }
-  .toolbar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
-  .toolbar label { color: var(--muted); font-size: 13px; }
-  select {
-    background: var(--panel2);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 10px;
-    font-size: 14px;
-  }
-  .toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
-  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
-  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
-  .stat .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-  .stat .value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .stat .value.income { color: var(--green); }
-  .stat .value.expense { color: var(--red); }
-  .stat .value.net-pos { color: var(--green); }
-  .stat .value.net-neg { color: var(--red); }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-  th:first-child, td:first-child { text-align: left; }
-  th { color: var(--muted); font-weight: 600; background: var(--panel2); }
-  tbody tr:hover { background: rgba(47,214,196,0.04); }
-  .pos { color: var(--green); }
-  .neg { color: var(--red); }
-  .num { font-variant-numeric: tabular-nums; }
-  .section-title { font-size: 15px; font-weight: 600; margin: 0 0 10px; color: #fff; }
-  .section-title .tag { color: var(--accent); }
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 760px) {
-    .cards { grid-template-columns: 1fr; }
-    .grid-2 { grid-template-columns: 1fr; }
-  }
-  .empty { color: var(--muted); text-align: center; padding: 24px; }
-  .hint { color: var(--muted); font-size: 12px; }
-  .foot { margin-top: 24px; color: var(--muted); font-size: 12px; line-height: 1.6; }
-  details { margin-top: 4px; }
-  summary { cursor: pointer; color: var(--accent); font-size: 13px; }
-  /* 顶部标题栏：右侧「预警」跳转按钮 */
-  .head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .alert-link {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 8px 20px; border-radius: 8px; text-decoration: none;
-    font-size: 14px; font-weight: 700; letter-spacing: 2px;
-    color: var(--gold); background: rgba(240,182,74,0.10);
-    border: 1px solid rgba(240,182,74,0.65);
-    transition: background .15s, color .15s, border-color .15s, box-shadow .15s;
-  }
-  .alert-link::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
-  .alert-link:hover { background: var(--gold); color: #1a1205; border-color: var(--gold); box-shadow: 0 0 14px rgba(240,182,74,0.35); }
+/* =====================================================================
+ *  PIP-BOY 3000 MARK IV 主题皮肤（《辐射 4》哔哔小子绿色荧光屏风格）
+ *  与「预警」页同一套视觉：荧光绿单色屏 / 灰绿金属机壳 / 反显标题条
+ *  无扫描线、无常驻动画，只保留静态屏幕暗角与辉光
+ * ===================================================================== */
+:root{
+  --desk:#050805;
+  --bg:#040805; --bg-2:#06100a;
+  --panel:#081109; --panel-2:#0a150c; --panel-head:#0d1a10; --well:#030704;
+  --line:#1a3d28; --line-2:#2f6a45; --line-3:#4d9a6c;
+  --text:#c9ffdc; --text-2:#a7f4c0; --muted:#6cc28d; --muted-2:#48865f;
+  --pb:#2bff8a; --pb-2:#a6ffcb; --pb-3:#19c765; --pb-ink:#03150a;
+  --red:#ff4a2a; --red-2:#ff8a6d; --red-bright:#ff7055;
+  --glow:43,255,138;
+  --mono:"Cascadia Mono","Consolas","Courier New","Liberation Mono","DejaVu Sans Mono",monospace;
+  --sans:var(--mono),"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+}
+*{box-sizing:border-box}
+html{background:var(--desk); padding:20px; min-height:100%}
+html,body{margin:0;padding:0}
+body{
+  min-height:calc(100vh - 40px); font-family:var(--sans); color:var(--text); font-size:13.5px; line-height:1.55;
+  border-radius:40px; overflow:clip; position:relative;
+  background:
+    radial-gradient(1100px 680px at 50% -6%, rgba(var(--glow),.14), transparent 62%),
+    radial-gradient(900px 620px at 50% 116%, rgba(var(--glow),.06), transparent 60%),
+    linear-gradient(180deg, #06100a 0%, #040805 55%, #030604 100%);
+  -webkit-font-smoothing:antialiased;
+  /* PIP-BOY 机壳：内沿高光 / 灰绿金属面板 / 缝隙 / 外缘 + 屏幕内阴影 */
+  box-shadow:
+    0 0 0 2px #465a4e,
+    0 0 0 10px #1f2b24,
+    0 0 0 11px #080c09,
+    0 0 0 15px #16201a,
+    0 28px 76px rgba(0,0,0,.92),
+    inset 0 0 86px rgba(0,0,0,.5);
+}
+/* CRT 屏幕弧面暗角 + 玻璃反光（静态，无动画） */
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:60;
+  background:
+    radial-gradient(ellipse at 50% 44%, rgba(0,0,0,0) 52%, rgba(0,0,0,.52) 100%),
+    radial-gradient(120% 62% at 20% -4%, rgba(190,255,220,.07), transparent 46%);
+}
+::selection{background:rgba(var(--glow),.35); color:#f2fff8}
+::-webkit-scrollbar{width:10px; height:10px}
+::-webkit-scrollbar-track{background:#06100a}
+::-webkit-scrollbar-thumb{background:#1e5136; border:2px solid #06100a; border-radius:6px}
+::-webkit-scrollbar-thumb:hover{background:#2f7d55}
+
+/* ---------- top bar（PIP-BOY 屏幕上沿标题条） ---------- */
+.topbar{
+  position:sticky; top:0; z-index:30; height:60px; display:flex; align-items:center; gap:14px;
+  padding:0 26px; border-bottom:1px solid var(--line-2); border-radius:40px 40px 0 0;
+  background:linear-gradient(180deg, rgba(9,22,14,.98), rgba(4,10,6,.98));
+}
+.topbar::after{content:""; position:absolute; left:0; bottom:-1px; width:340px; height:2px; pointer-events:none;
+  background:linear-gradient(90deg, var(--pb), rgba(var(--glow),0)); box-shadow:0 0 12px rgba(var(--glow),.8)}
+.brand{display:flex; align-items:center; gap:12px; min-width:0; flex-wrap:wrap; row-gap:2px}
+.pb-emblem{flex:none; color:var(--pb); display:inline-flex; filter:drop-shadow(0 0 6px rgba(var(--glow),.55))}
+.brand-text{display:flex; flex-direction:column; min-width:0}
+.brand-kicker{font-family:var(--mono); font-size:9.5px; letter-spacing:.32em; color:var(--muted); white-space:nowrap; line-height:1.3}
+.brand-name{margin:0; font-family:var(--mono); font-size:16px; font-weight:800; letter-spacing:.16em; white-space:nowrap; color:var(--pb-2); text-shadow:0 0 12px rgba(var(--glow),.7), 0 0 2px rgba(var(--glow),.95); line-height:1.3}
+.brand-name span{color:var(--pb)}
+.pb-model{font-family:var(--mono); font-size:10.5px; font-weight:800; letter-spacing:.16em; white-space:nowrap; padding:3px 9px; border-radius:3px; background:linear-gradient(180deg,#9dffc4,#2bdc80); color:var(--pb-ink); box-shadow:0 0 14px rgba(var(--glow),.4)}
+.top-meta{margin-left:auto; display:flex; align-items:center; gap:9px; font-family:var(--mono); font-size:11px; letter-spacing:.24em; color:var(--muted-2); white-space:nowrap}
+.top-meta .tm-sq{width:8px; height:8px; background:var(--pb); box-shadow:0 0 10px rgba(var(--glow),.95)}
+/* 预警跳转按钮：实心荧光绿反显 */
+.alert-link{
+  display:inline-flex; align-items:center; gap:8px; padding:6px 18px; border-radius:7px; text-decoration:none; flex:none;
+  font-family:var(--mono); font-size:12px; font-weight:800; letter-spacing:.24em;
+  color:var(--pb-ink); background:linear-gradient(180deg,#9dffc4,#2bdc80); border:1px solid var(--pb-2);
+  box-shadow:0 0 18px rgba(var(--glow),.45), inset 0 0 0 1px rgba(235,255,244,.35);
+  transition:box-shadow .15s, filter .15s;
+}
+.alert-link::before{content:""; width:7px; height:7px; border-radius:1px; background:currentColor}
+.alert-link:hover{filter:brightness(1.12); box-shadow:0 0 26px rgba(var(--glow),.7)}
+@media (max-width:980px){ .brand-kicker{display:none} .pb-model{display:none} }
+@media (max-width:820px){ .top-meta{display:none} .topbar{height:auto; padding:10px 16px} }
+
+/* ---------- layout ---------- */
+.wrap{position:relative; z-index:1; max-width:1180px; margin:0 auto; padding:16px 24px 30px}
+.sub{color:var(--muted); font-size:12.5px; margin:0 0 16px; line-height:1.8}
+.sub b{color:var(--pb-2); font-weight:700}
+
+/* ---------- cards（PIP-BOY 数据面板：荧光绿反显标题条 + 硬边方框） ---------- */
+.card{
+  position:relative; border-radius:16px; overflow:hidden; padding:16px; margin-bottom:16px;
+  background:linear-gradient(180deg, #07120b 0%, #050c07 100%);
+  border:1px solid var(--line-2);
+  box-shadow:inset 0 0 34px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.8), 0 0 22px rgba(var(--glow),.07);
+}
+.card-head{display:flex; align-items:center; gap:8px;
+  margin:-16px -16px 14px; padding:9px 14px 9px 15px;
+  background:linear-gradient(180deg, #8cffb8 0%, #2fe07d 100%); color:var(--pb-ink);
+  border-bottom:1px solid #147a44;
+  box-shadow:0 0 18px rgba(var(--glow),.28)}
+.card-head .h-ico{color:var(--pb-ink); display:inline-flex}
+.card-head h3{margin:0; font-family:var(--mono); font-size:12.5px; font-weight:800; letter-spacing:.24em; color:var(--pb-ink)}
+.card-head .h-right{margin-left:auto; font-size:11px; color:rgba(3,21,10,.8); font-family:var(--mono); letter-spacing:.08em; font-weight:700}
+
+/* ---------- 输入区 ---------- */
+textarea{
+  width:100%; min-height:190px; background:var(--well); color:var(--text);
+  border:1px solid var(--line-2); border-radius:8px; padding:12px;
+  font-family:var(--mono); font-size:12.5px; line-height:1.6; resize:vertical; outline:none;
+  transition:border-color .15s, box-shadow .15s;
+}
+textarea::placeholder{color:var(--muted-2)}
+textarea:focus{border-color:var(--pb); box-shadow:0 0 0 2px rgba(var(--glow),.18), 0 0 12px rgba(var(--glow),.28)}
+.btn-row{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap}
+button{
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  padding:8px 18px; border-radius:7px; border:1px solid var(--line-3); color:var(--pb-2);
+  background:rgba(var(--glow),.05); font-family:var(--mono); font-size:12px; letter-spacing:.1em; cursor:pointer; white-space:nowrap;
+  text-shadow:0 0 6px rgba(var(--glow),.35);
+  transition:background .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+button:hover{border-color:var(--pb); color:var(--pb-ink); background:var(--pb); text-shadow:none; box-shadow:0 0 16px rgba(var(--glow),.5)}
+button:active{filter:brightness(.85)}
+button.primary{background:linear-gradient(180deg,#9dffc4,#2bdc80); border-color:var(--pb-2); color:var(--pb-ink); font-weight:800; letter-spacing:.12em; text-shadow:none;
+  box-shadow:0 0 20px rgba(var(--glow),.55), inset 0 0 0 1px rgba(235,255,244,.4)}
+button.primary:hover{background:linear-gradient(180deg,#c9ffdc,#2bff8a); border-color:#e6fff2; box-shadow:0 0 30px rgba(var(--glow),.75)}
+
+/* ---------- 工具栏 / 下拉 / 勾选 ---------- */
+.toolbar{display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-bottom:16px; padding:10px 14px;
+  border:1px solid var(--line-2); border-radius:12px; background:linear-gradient(180deg, #0b1a10 0%, #07120b 100%);
+  box-shadow:inset 0 0 24px rgba(0,0,0,.5)}
+.toolbar > label{color:var(--muted); font-size:12.5px; letter-spacing:.06em}
+select{
+  background:var(--well); color:var(--text); border:1px solid var(--line-2); border-radius:7px;
+  padding:7px 10px; font-family:var(--mono); font-size:13px; outline:none; color-scheme:dark; cursor:pointer;
+  transition:border-color .15s, box-shadow .15s;
+}
+select:focus{border-color:var(--pb); box-shadow:0 0 0 2px rgba(var(--glow),.2), 0 0 10px rgba(var(--glow),.25)}
+.toggle{display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--muted); cursor:pointer; user-select:none}
+.toggle input{accent-color:var(--pb); width:15px; height:15px; margin:0; cursor:pointer}
+
+/* ---------- 统计卡 ---------- */
+.cards{display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-bottom:16px}
+.stat{
+  position:relative; overflow:hidden; padding:14px 16px; border-radius:14px;
+  background:radial-gradient(120% 90% at 50% 0%, rgba(var(--glow),.1), transparent 62%), var(--well);
+  border:1px solid var(--line-2);
+  box-shadow:inset 0 0 30px rgba(0,0,0,.55), 0 0 16px rgba(var(--glow),.06);
+}
+.stat .label{font-family:var(--mono); font-size:11px; letter-spacing:.24em; color:var(--muted); margin-bottom:6px}
+.stat .value{font-family:var(--mono); font-size:26px; font-weight:800; letter-spacing:.01em; font-variant-numeric:tabular-nums; color:var(--pb-2); text-shadow:0 0 12px rgba(var(--glow),.45)}
+.stat .value.income, .stat .value.net-pos{color:#4dff9d; text-shadow:0 0 14px rgba(var(--glow),.55)}
+.stat .value.expense, .stat .value.net-neg{color:#ff6a4d; text-shadow:0 0 14px rgba(255,74,42,.5)}
+
+/* ---------- 表格 ---------- */
+table{width:100%; border-collapse:collapse; font-size:12.5px}
+th, td{text-align:right; padding:8px 10px; border-bottom:1px solid var(--line)}
+th:first-child, td:first-child{text-align:left}
+th{color:var(--pb); font-family:var(--mono); font-weight:700; font-size:11.5px; letter-spacing:.1em; white-space:nowrap;
+  background:rgba(var(--glow),.1); border-bottom:1px solid var(--line-2)}
+tbody tr:nth-child(even){background:rgba(var(--glow),.025)}
+tbody tr:hover{background:rgba(var(--glow),.075)}
+tbody tr:last-child td{border-bottom:0}
+.pos{color:#4dff9d}
+.neg{color:var(--red-bright)}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- 小节标题 ---------- */
+.section-title{font-size:14px; font-weight:800; margin:0 0 10px; color:var(--pb); letter-spacing:.06em}
+.section-title .tag{color:var(--pb-2)}
+/* 直接位于卡片内的标题：做成 PIP-BOY 反显标题条 */
+.card > .section-title{display:flex; align-items:center; gap:8px; margin:-16px -16px 12px; padding:9px 14px 9px 15px;
+  font-family:var(--mono); font-size:12.5px; letter-spacing:.22em; color:var(--pb-ink);
+  background:linear-gradient(180deg, #8cffb8 0%, #2fe07d 100%); border-bottom:1px solid #147a44;
+  box-shadow:0 0 18px rgba(var(--glow),.28)}
+.card > .section-title .tag{display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; border-radius:4px;
+  background:var(--pb-ink); color:#8cffb8; font-size:12px; letter-spacing:0; line-height:1}
+
+/* ---------- 其他 ---------- */
+.grid-2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+@media (max-width:760px){
+  .cards{grid-template-columns:1fr}
+  .grid-2{grid-template-columns:1fr}
+  .wrap{padding:14px 14px 26px}
+}
+.empty{color:var(--muted); text-align:center; padding:20px}
+.hint{color:var(--muted); font-size:12px; line-height:1.7}
+.pb-bar{display:flex; align-items:center; justify-content:space-between; gap:8px 18px; flex-wrap:wrap; margin:22px 0 0; padding:6px 2px;
+  border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+  font-family:var(--mono); font-size:10px; letter-spacing:.3em; color:var(--muted); text-shadow:0 0 6px rgba(var(--glow),.3)}
+.foot{margin-top:12px; color:var(--muted-2); font-size:11.5px; line-height:1.8}
+details{margin-top:4px}
+summary{cursor:pointer; color:var(--pb); font-family:var(--mono); font-size:12.5px; letter-spacing:.08em; padding:2px 0}
+summary:hover{color:var(--pb-2)}
+summary::marker{color:var(--pb-3)}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="head-row">
-    <h1>EVE 钱包日志 · <span class="dot">当日收益统计</span></h1>
-    <a class="alert-link" href="预警.html" title="打开 EVE 本地频道预警页">预警</a>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="pb-emblem" width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <circle cx="18" cy="18" r="12.3" stroke="currentColor" stroke-width="4.2" stroke-dasharray="4.6 2.4"/>
+      <circle cx="18" cy="18" r="9.2" stroke="currentColor" stroke-width="1.3"/>
+      <ellipse cx="18" cy="18" rx="10.6" ry="3.6" stroke="currentColor" stroke-width="1.1" transform="rotate(-28 18 18)" opacity=".75"/>
+      <ellipse cx="18" cy="18" rx="10.6" ry="3.6" stroke="currentColor" stroke-width="1.1" transform="rotate(28 18 18)" opacity=".75"/>
+      <circle cx="18" cy="18" r="2.4" fill="currentColor"/>
+    </svg>
+    <div class="brand-text">
+      <span class="brand-kicker">VAULT-TEC · ROBCO TERMLINK</span>
+      <h1 class="brand-name">EVE 钱包日志 <span>· 当日收益统计</span></h1>
+    </div>
+    <span class="pb-model">PIP-BOY 3000 MK IV</span>
   </div>
+  <a class="alert-link" href="预警-PipBoy.html" title="打开 EVE 本地频道预警页">预警</a>
+  <div class="top-meta"><span class="tm-sq"></span>WALLET LEDGER</div>
+</header>
+
+<div class="wrap">
   <div class="sub">
     打开游戏内 钱包 → 交易，<b>Ctrl+A 全选 → Ctrl+C 复制</b>，粘贴到下方即可自动汇总当日收益。
   </div>
 
   <div class="card">
+    <div class="card-head">
+      <span class="h-ico"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 6h7M4.5 8.5h7M4.5 11h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+      <h3>粘贴钱包日志</h3>
+      <span class="h-right">本地解析</span>
+    </div>
     <textarea id="input" placeholder="在此粘贴钱包日志（打开游戏内 钱包 → 交易，Ctrl+A 全选，Ctrl+C 复制后粘贴到这里）"></textarea>
     <div class="btn-row">
       <button class="primary" id="btnParse">解析并统计</button>
@@ -135,6 +241,11 @@
   </div>
 
   <div class="card">
+    <div class="card-head">
+      <span class="h-ico"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 5.2c0-.9.7-1.4 1.6-1.4h5.2L10.6 6h2c.8 0 1.5.6 1.5 1.5v4.3c0 .9-.7 1.4-1.6 1.4H3.6c-.9 0-1.6-.6-1.6-1.4V5.2z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 8.6h6M5 11h3.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+      <h3>垃圾估价</h3>
+      <span class="h-right">ESI 市价</span>
+    </div>
     <label class="toggle"><input type="checkbox" id="appraisalToggle"> 垃圾估价（吉他 buy 90%）</label>
     <div id="appraisalCard" style="display:none; margin-top:10px;">
       <textarea id="appraisalInput" style="min-height:110px;" placeholder="在此粘贴游戏内复制的物品清单，粘贴后自动估价"></textarea>
@@ -191,6 +302,7 @@
     </div>
   </div>
 
+  <div class="pb-bar" aria-hidden="true"><span>PIP-BOY 3000 MK IV</span><span>VAULT-TEC INDUSTRIES</span><span>ROBCO TERMLINK</span></div>
   <div class="foot">本工具完全在浏览器本地运行，数据不会上传。</div>
 </div>
 
@@ -287,10 +399,12 @@ function parseLog(text) {
   return txs;
 }
 
+// 复用同一个数字格式化器，避免每次 toLocaleString 重新构造
+const NF = new Intl.NumberFormat('en-US');
 function fmt(n) {
   const neg = n < 0;
   const abs = Math.abs(n);
-  return (neg ? '-' : '') + abs.toLocaleString('en-US');
+  return (neg ? '-' : '') + NF.format(abs);
 }
 
 function esc(s) {
@@ -300,7 +414,7 @@ function esc(s) {
 }
 
 // ---------- 状态与渲染 ----------
-let state = { txs: [], dates: [] };
+let state = { txs: [], dates: [], owners: new Set(), lastText: null };
 
 // ---------- 垃圾估价（Jita buy 90%） ----------
 const JITA_REGION_ID = 10000002;
@@ -313,10 +427,16 @@ function appraisalFmt(n) {
   return Math.round(n).toLocaleString('en-US');
 }
 
+let appraisalBusy = false;      // 正在进行中的估价请求，避免重复并发
+let appraisalPending = false;   // 请求期间输入又变了，结束后补跑一次
+
 async function runAppraisal() {
+  if (appraisalBusy) { appraisalPending = true; return; }
   const inputText = document.getElementById('appraisalInput').value.trim();
   const resultArea = document.getElementById('appraisalResult');
   if (!inputText) { resultArea.innerHTML = '<span class="hint">请先粘贴物品列表。</span>'; return; }
+  appraisalBusy = true;
+  appraisalPending = false;
   resultArea.innerHTML = '<span class="hint">正在解析并请求 ESI 估价（Jita buy 90%），请稍候…</span>';
 
   // 解析，支持两种格式：
@@ -346,6 +466,7 @@ async function runAppraisal() {
   agg.forEach(function (qty, name) { items.push({ name: name, qty: qty, typeId: null }); });
   if (items.length === 0) {
     resultArea.innerHTML = '<span class="hint">未能解析出物品，请确认格式为「物品名称* + Tab + 数量」。</span>';
+    appraisalBusy = false;
     return;
   }
 
@@ -424,6 +545,9 @@ async function runAppraisal() {
     render();
   } catch (e) {
     resultArea.innerHTML = '<span class="hint">请求 ESI 失败：' + esc(e.message) + '</span>';
+  } finally {
+    appraisalBusy = false;
+    if (appraisalPending) { appraisalPending = false; runAppraisal(); }
   }
 }
 
@@ -448,7 +572,7 @@ function render() {
   const excludeDonation = document.getElementById('excludeDonation').checked;
   let txs = state.txs.filter(function (t) { return t.date === date; });
   if (excludeDonation) {
-    const recorded = new Set(state.txs.map(function (t) { return t.owner; }));
+    const recorded = state.owners;
     txs = txs.filter(function (t) {
       if (t.type !== '玩家捐助') return true;
       const recipient = extractDonationRecipient(t.desc);
@@ -495,80 +619,86 @@ function render() {
   netEl.textContent = fmt(net) + ' 星币';
   netEl.className = 'value ' + (net >= 0 ? 'net-pos' : 'net-neg');
 
+  // 以下四张表：先拼好 HTML 字符串，再一次性写入，减少逐行 insertAdjacentHTML 的 DOM 开销
   // 收入表
   const incBody = document.getElementById('incomeBody');
-  incBody.innerHTML = '';
   const incSorted = Array.from(catInc.entries()).sort(function (a, b) { return b[1] - a[1]; });
+  let html = '';
   if (incSorted.length === 0) {
-    incBody.innerHTML = '<tr><td colspan="3" class="empty">无收入记录</td></tr>';
+    html = '<tr><td colspan="3" class="empty">无收入记录</td></tr>';
+  } else {
+    for (const pair of incSorted) {
+      html += '<tr><td>' + esc(pair[0]) + '</td><td class="num">' + (catIncCnt.get(pair[0]) || 0) + '</td><td class="num pos">+' + fmt(pair[1]) + '</td></tr>';
+    }
   }
-  for (const pair of incSorted) {
-    const cat = pair[0], amt = pair[1];
-    const cnt = catIncCnt.get(cat) || 0;
-    incBody.insertAdjacentHTML('beforeend',
-      '<tr><td>' + esc(cat) + '</td><td class="num">' + cnt + '</td><td class="num pos">+' + fmt(amt) + '</td></tr>');
-  }
+  incBody.innerHTML = html;
 
   // 支出表
   const expBody = document.getElementById('expenseBody');
-  expBody.innerHTML = '';
   const expSorted = Array.from(catExp.entries()).sort(function (a, b) { return a[1] - b[1]; });
+  html = '';
   if (expSorted.length === 0) {
-    expBody.innerHTML = '<tr><td colspan="3" class="empty">无支出记录</td></tr>';
+    html = '<tr><td colspan="3" class="empty">无支出记录</td></tr>';
+  } else {
+    for (const pair of expSorted) {
+      html += '<tr><td>' + esc(pair[0]) + '</td><td class="num">' + (catExpCnt.get(pair[0]) || 0) + '</td><td class="num neg">' + fmt(pair[1]) + '</td></tr>';
+    }
   }
-  for (const pair of expSorted) {
-    const cat = pair[0], amt = pair[1];
-    const cnt = catExpCnt.get(cat) || 0;
-    expBody.insertAdjacentHTML('beforeend',
-      '<tr><td>' + esc(cat) + '</td><td class="num">' + cnt + '</td><td class="num neg">' + fmt(amt) + '</td></tr>');
-  }
+  expBody.innerHTML = html;
 
   // 角色表
   const charBody = document.getElementById('charBody');
-  charBody.innerHTML = '';
   const charSorted = Array.from(chars.entries()).sort(function (a, b) {
     return (b[1].income + b[1].expense) - (a[1].income + a[1].expense);
   });
+  html = '';
   if (charSorted.length === 0) {
-    charBody.innerHTML = '<tr><td colspan="5" class="empty">无记录</td></tr>';
+    html = '<tr><td colspan="5" class="empty">无记录</td></tr>';
+  } else {
+    for (const pair of charSorted) {
+      const name = pair[0], c = pair[1];
+      const cnet = c.income + c.expense;
+      html += '<tr><td>' + esc(name) + '</td>' +
+        '<td class="num pos">' + (c.income ? fmt(c.income) : '0') + '</td>' +
+        '<td class="num neg">' + (c.expense ? fmt(c.expense) : '0') + '</td>' +
+        '<td class="num ' + (cnet >= 0 ? 'pos' : 'neg') + '">' + fmt(cnet) + '</td>' +
+        '<td class="num">' + c.count + '</td></tr>';
+    }
   }
-  for (const pair of charSorted) {
-    const name = pair[0], c = pair[1];
-    const cnet = c.income + c.expense;
-    charBody.insertAdjacentHTML('beforeend',
-      '<tr><td>' + esc(name) + '</td>' +
-      '<td class="num pos">' + (c.income ? fmt(c.income) : '0') + '</td>' +
-      '<td class="num neg">' + (c.expense ? fmt(c.expense) : '0') + '</td>' +
-      '<td class="num ' + (cnet >= 0 ? 'pos' : 'neg') + '">' + fmt(cnet) + '</td>' +
-      '<td class="num">' + c.count + '</td></tr>');
-  }
+  charBody.innerHTML = html;
 
   // 明细表（按时间倒序）
   const detailBody = document.getElementById('detailBody');
-  detailBody.innerHTML = '';
   const sorted = txs.slice().sort(function (a, b) {
     if (a.time < b.time) return 1;
     if (a.time > b.time) return -1;
     return 0;
   });
+  html = '';
   for (const t of sorted) {
-    detailBody.insertAdjacentHTML('beforeend',
-      '<tr><td class="num">' + (t.time || '--') + '</td>' +
+    html += '<tr><td class="num">' + (t.time || '--') + '</td>' +
       '<td>' + esc(t.type) + '</td>' +
       '<td>' + esc(t.owner || '') + '</td>' +
       '<td class="num ' + (t.amount >= 0 ? 'pos' : 'neg') + '">' + (t.amount >= 0 ? '+' : '') + fmt(t.amount) + '</td>' +
       '<td class="num">' + fmt(t.balance) + '</td>' +
-      '<td style="text-align:left;">' + esc(t.desc) + '</td></tr>');
+      '<td style="text-align:left;">' + esc(t.desc) + '</td></tr>';
   }
+  detailBody.innerHTML = html;
 }
 
 function run(text) {
-  state.txs = parseLog(text);
+  const str = String(text || '');
+  if (str === state.lastText) return;   // 内容没变不重复解析
+  state.lastText = str;
+  state.txs = parseLog(str);
   if (state.txs.length === 0) {
     document.getElementById('hint').textContent = '未识别到有效交易记录，请从游戏内 钱包 → 交易 Ctrl+A 全选，Ctrl+C 复制后粘贴到这里';
     document.getElementById('results').style.display = 'none';
+    state.owners = new Set();
     return;
   }
+  // 缓存全部角色名集合，render 里筛选捐助时直接复用
+  state.owners = new Set(state.txs.map(function (t) { return t.owner; }));
   const days = new Set(state.txs.map(function (t) { return t.date; })).size;
   document.getElementById('hint').textContent = '已解析 ' + state.txs.length + ' 条交易记录，共 ' + days + ' 天。';
   rebuildDates();
@@ -585,9 +715,10 @@ document.getElementById('btnClear').addEventListener('click', function () {
   document.getElementById('input').value = '';
   document.getElementById('results').style.display = 'none';
   document.getElementById('hint').textContent = '';
-  state = { txs: [], dates: [] };
+  state = { txs: [], dates: [], owners: new Set(), lastText: null };
   appraisalValue = 0;
   appraisalCount = 0;
+  appraisalPending = false;
   document.getElementById('appraisalInput').value = '';
   document.getElementById('appraisalResult').innerHTML = '';
   document.getElementById('appraisalToggle').checked = false;
@@ -605,18 +736,15 @@ document.getElementById('appraisalInput').addEventListener('input', function () 
   clearTimeout(appraisalDebounce);
   appraisalDebounce = setTimeout(function () {
     if (document.getElementById('appraisalToggle').checked) runAppraisal();
-  }, 500);
+  }, 600);
 });
 
-document.getElementById('input').addEventListener('paste', function () {
-  setTimeout(function () { run(document.getElementById('input').value); }, 0);
-});
+// 粘贴 / 输入统一走 input 事件防抖（浏览器粘贴时也会触发 input），避免 paste+input 双重解析
 let debounceTimer = null;
 document.getElementById('input').addEventListener('input', function () {
   clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(function () { run(document.getElementById('input').value); }, 400);
+  debounceTimer = setTimeout(function () { run(document.getElementById('input').value); }, 250);
 });
 </script>
 </body>
 </html>
-

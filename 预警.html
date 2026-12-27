@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>本地频道预警 · 仅报红色敌对</title>
+<title>EVE 预警 · 网页版</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='6' fill='%2305100a' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%232bff8a'/%3E%3C/svg%3E">
 <style>
 /* =====================================================================
@@ -36,7 +36,7 @@ html{background:var(--desk); padding:20px; min-height:100%; overflow-x:clip; ove
 html,body{margin:0;padding:0}
 body{
   min-height:calc(100vh - 40px); font-family:var(--sans); color:var(--text); font-size:var(--fs-body); line-height:1.55;
-  border-radius:40px; overflow:clip; position:relative;
+  overflow:clip; position:relative;
   background:
     radial-gradient(1100px 680px at 50% -6%, rgba(var(--glow),.14), transparent 62%),
     radial-gradient(900px 620px at 50% 116%, rgba(var(--glow),.06), transparent 60%),
@@ -70,7 +70,7 @@ input{font-family:inherit;color:inherit}
 /* ---------- top bar（PIP-BOY 屏幕上沿标题条） ---------- */
 .topbar{
   position:sticky; top:0; z-index:30; height:60px; display:flex; align-items:center; gap:14px;
-  padding:0 26px; border-bottom:1px solid var(--line-2); border-radius:40px 40px 0 0;
+  padding:0 26px; border-bottom:1px solid var(--line-2);
   background:linear-gradient(180deg, rgba(9,22,14,.98), rgba(4,10,6,.98));
 }
 .topbar::after{content:""; position:absolute; left:0; bottom:-1px; width:340px; height:2px; pointer-events:none;
@@ -79,27 +79,20 @@ input{font-family:inherit;color:inherit}
 .pb-emblem{flex:none; color:var(--pb); display:inline-flex; filter:drop-shadow(0 0 6px rgba(var(--glow),.55))}
 .brand-text{display:flex; flex-direction:column; min-width:0}
 .brand-kicker{font-family:var(--mono); font-size:var(--fs-micro); letter-spacing:.32em; color:var(--muted); white-space:nowrap; line-height:1.3}
-.brand-name{font-family:var(--mono); font-size:var(--fs-h1); font-weight:800; letter-spacing:.26em; white-space:nowrap; color:var(--pb-2); text-shadow:0 0 12px rgba(var(--glow),.7), 0 0 2px rgba(var(--glow),.95); line-height:1.25}
+.brand-name{margin:0; font-family:var(--mono); font-size:var(--fs-h1); font-weight:800; letter-spacing:.16em; white-space:nowrap; color:var(--pb-2); text-shadow:0 0 12px rgba(var(--glow),.7), 0 0 2px rgba(var(--glow),.95); line-height:1.3}
 .brand-name span{color:var(--pb)}
 .pb-model{font-family:var(--mono); font-size:var(--fs-micro); font-weight:800; letter-spacing:.16em; white-space:nowrap; padding:3px 9px; border-radius:3px; background:linear-gradient(180deg,#9dffc4,#2bdc80); color:var(--pb-ink); box-shadow:0 0 14px rgba(var(--glow),.4)}
-.badge{
-  font-family:var(--mono); font-size:var(--fs-label); padding:3px 11px; white-space:nowrap; letter-spacing:.1em; border-radius:4px;
-  color:var(--pb-2); border:1px solid var(--line-3); background:rgba(var(--glow),.06);
-  text-shadow:0 0 8px rgba(var(--glow),.4);
-}
 .top-meta{margin-left:auto; display:flex; align-items:center; gap:9px; font-family:var(--mono); font-size:var(--fs-label); letter-spacing:.24em; color:var(--muted-2); white-space:nowrap}
 .top-meta .tm-sq{width:8px; height:8px; background:var(--pb); box-shadow:0 0 10px rgba(var(--glow),.95)}
 /* 收益统计跳转按钮：实心荧光绿反显，与钱包日志页「预警」按钮同款 */
 .alert-link{
-  display:inline-flex; align-items:center; gap:8px; padding:6px 18px; border-radius:7px; text-decoration:none; flex:none; margin-left:auto;
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:6px 18px; border-radius:7px; text-decoration:none; flex:none; min-width:112px;
   font-family:var(--mono); font-size:var(--fs-body); font-weight:800; letter-spacing:.24em;
   color:var(--pb-ink); background:linear-gradient(180deg,#9dffc4,#2bdc80); border:1px solid var(--pb-2);
   box-shadow:0 0 18px rgba(var(--glow),.45), inset 0 0 0 1px rgba(235,255,244,.35);
   transition:box-shadow .15s, filter .15s;
 }
-.alert-link::before{content:""; width:7px; height:7px; border-radius:1px; background:currentColor}
 .alert-link:hover{filter:brightness(1.12); box-shadow:0 0 26px rgba(var(--glow),.7)}
-.alert-link + .top-meta{margin-left:0}
 @media (max-width:980px){ .brand-kicker{display:none} .pb-model{display:none} }
 @media (max-width:820px){ .top-meta{display:none} }
 
@@ -314,10 +307,9 @@ input[type=range]{accent-color:var(--pb); width:100%; height:4px; cursor:pointer
     </svg>
     <div class="brand-text">
       <span class="brand-kicker">VAULT-TEC · ROBCO TERMLINK</span>
-      <div class="brand-name">EVE <span>预警</span></div>
+      <h1 class="brand-name">EVE 预警 <span>· 网页版</span></h1>
     </div>
     <span class="pb-model">PIP-BOY 3000 MK IV</span>
-
   </div>
   <a class="alert-link" href="index.html" title="打开 EVE 钱包日志 · 当日收益统计">收益统计</a>
   <div class="top-meta"><span class="tm-sq"></span>LOCAL CHANNEL WATCH</div>

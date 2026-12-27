@@ -22,12 +22,20 @@
   --glow:43,255,138;
   --mono:"Cascadia Mono","Consolas","Courier New","Liberation Mono","DejaVu Sans Mono",monospace;
   --sans:var(--mono),"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  /* ---- 统一字号规范（两页共用同一套，勿再零散指定） ---- */
+  --fs-micro:10px;  /* 装饰角标 / 底部条 / 型号徽章 / kicker */
+  --fs-label:11px;  /* 标签 / 表头 / 元信息 / 备注 */
+  --fs-body:13px;   /* 正文 / 表格 / 表单 / 按钮 / 提示 / 摘要 */
+  --fs-title:15px;  /* 卡片标题条 / 小节标题 */
+  --fs-h1:18px;     /* 页面主标题 */
+  --fs-num:24px;    /* 统计大数字 */
+  --fs-display:64px;/* 超大显示数字（预警页报警计数器） */
 }
 *{box-sizing:border-box}
-html{background:var(--desk); padding:20px; min-height:100%}
+html{background:var(--desk); padding:20px; min-height:100%; overflow-x:clip; overflow-y:auto}
 html,body{margin:0;padding:0}
 body{
-  min-height:calc(100vh - 40px); font-family:var(--sans); color:var(--text); font-size:13.5px; line-height:1.55;
+  min-height:calc(100vh - 40px); font-family:var(--sans); color:var(--text); font-size:var(--fs-body); line-height:1.55;
   border-radius:40px; overflow:clip; position:relative;
   background:
     radial-gradient(1100px 680px at 50% -6%, rgba(var(--glow),.14), transparent 62%),
@@ -67,16 +75,16 @@ body::before{
 .brand{display:flex; align-items:center; gap:12px; min-width:0; flex-wrap:wrap; row-gap:2px}
 .pb-emblem{flex:none; color:var(--pb); display:inline-flex; filter:drop-shadow(0 0 6px rgba(var(--glow),.55))}
 .brand-text{display:flex; flex-direction:column; min-width:0}
-.brand-kicker{font-family:var(--mono); font-size:9.5px; letter-spacing:.32em; color:var(--muted); white-space:nowrap; line-height:1.3}
-.brand-name{margin:0; font-family:var(--mono); font-size:16px; font-weight:800; letter-spacing:.16em; white-space:nowrap; color:var(--pb-2); text-shadow:0 0 12px rgba(var(--glow),.7), 0 0 2px rgba(var(--glow),.95); line-height:1.3}
+.brand-kicker{font-family:var(--mono); font-size:var(--fs-micro); letter-spacing:.32em; color:var(--muted); white-space:nowrap; line-height:1.3}
+.brand-name{margin:0; font-family:var(--mono); font-size:var(--fs-h1); font-weight:800; letter-spacing:.16em; white-space:nowrap; color:var(--pb-2); text-shadow:0 0 12px rgba(var(--glow),.7), 0 0 2px rgba(var(--glow),.95); line-height:1.3}
 .brand-name span{color:var(--pb)}
-.pb-model{font-family:var(--mono); font-size:10.5px; font-weight:800; letter-spacing:.16em; white-space:nowrap; padding:3px 9px; border-radius:3px; background:linear-gradient(180deg,#9dffc4,#2bdc80); color:var(--pb-ink); box-shadow:0 0 14px rgba(var(--glow),.4)}
-.top-meta{margin-left:auto; display:flex; align-items:center; gap:9px; font-family:var(--mono); font-size:11px; letter-spacing:.24em; color:var(--muted-2); white-space:nowrap}
+.pb-model{font-family:var(--mono); font-size:var(--fs-micro); font-weight:800; letter-spacing:.16em; white-space:nowrap; padding:3px 9px; border-radius:3px; background:linear-gradient(180deg,#9dffc4,#2bdc80); color:var(--pb-ink); box-shadow:0 0 14px rgba(var(--glow),.4)}
+.top-meta{margin-left:auto; display:flex; align-items:center; gap:9px; font-family:var(--mono); font-size:var(--fs-label); letter-spacing:.24em; color:var(--muted-2); white-space:nowrap}
 .top-meta .tm-sq{width:8px; height:8px; background:var(--pb); box-shadow:0 0 10px rgba(var(--glow),.95)}
 /* 预警跳转按钮：实心荧光绿反显 */
 .alert-link{
   display:inline-flex; align-items:center; gap:8px; padding:6px 18px; border-radius:7px; text-decoration:none; flex:none;
-  font-family:var(--mono); font-size:12px; font-weight:800; letter-spacing:.24em;
+  font-family:var(--mono); font-size:var(--fs-body); font-weight:800; letter-spacing:.24em;
   color:var(--pb-ink); background:linear-gradient(180deg,#9dffc4,#2bdc80); border:1px solid var(--pb-2);
   box-shadow:0 0 18px rgba(var(--glow),.45), inset 0 0 0 1px rgba(235,255,244,.35);
   transition:box-shadow .15s, filter .15s;
@@ -88,7 +96,7 @@ body::before{
 
 /* ---------- layout ---------- */
 .wrap{position:relative; z-index:1; max-width:1180px; margin:0 auto; padding:16px 24px 30px}
-.sub{color:var(--muted); font-size:12.5px; margin:0 0 16px; line-height:1.8}
+.sub{color:var(--muted); font-size:var(--fs-body); margin:0 0 16px; line-height:1.8}
 .sub b{color:var(--pb-2); font-weight:700}
 
 /* ---------- cards（PIP-BOY 数据面板：深色标题条 + 左侧荧光绿竖条 + 硬边方框） ---------- */
@@ -104,14 +112,14 @@ body::before{
   border-bottom:1px solid var(--line-2)}
 .card-head::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--pb); box-shadow:0 0 10px rgba(var(--glow),.7)}
 .card-head .h-ico{color:var(--pb); display:inline-flex; filter:drop-shadow(0 0 4px rgba(var(--glow),.5))}
-.card-head h3{margin:0; font-family:var(--mono); font-size:12.5px; font-weight:800; letter-spacing:.24em; color:var(--pb-2); text-shadow:0 0 8px rgba(var(--glow),.45)}
-.card-head .h-right{margin-left:auto; font-size:11px; color:var(--muted); font-family:var(--mono); letter-spacing:.08em}
+.card-head h3{margin:0; font-family:var(--mono); font-size:var(--fs-title); font-weight:800; letter-spacing:.24em; color:var(--pb-2); text-shadow:0 0 8px rgba(var(--glow),.45)}
+.card-head .h-right{margin-left:auto; font-size:var(--fs-label); color:var(--muted); font-family:var(--mono); letter-spacing:.08em}
 
 /* ---------- 输入区 ---------- */
 textarea{
   width:100%; min-height:190px; background:var(--well); color:var(--text);
   border:1px solid var(--line-2); border-radius:8px; padding:12px;
-  font-family:var(--mono); font-size:12.5px; line-height:1.6; resize:vertical; outline:none;
+  font-family:var(--mono); font-size:var(--fs-body); line-height:1.6; resize:vertical; outline:none;
   transition:border-color .15s, box-shadow .15s;
 }
 textarea::placeholder{color:var(--muted-2)}
@@ -120,7 +128,7 @@ textarea:focus{border-color:var(--pb); box-shadow:0 0 0 2px rgba(var(--glow),.18
 button{
   display:inline-flex; align-items:center; justify-content:center; gap:7px;
   padding:8px 18px; border-radius:7px; border:1px solid var(--line-3); color:var(--pb-2);
-  background:rgba(var(--glow),.05); font-family:var(--mono); font-size:12px; letter-spacing:.1em; cursor:pointer; white-space:nowrap;
+  background:rgba(var(--glow),.05); font-family:var(--mono); font-size:var(--fs-body); letter-spacing:.1em; cursor:pointer; white-space:nowrap;
   text-shadow:0 0 6px rgba(var(--glow),.35);
   transition:background .15s, border-color .15s, color .15s, box-shadow .15s;
 }
@@ -134,14 +142,14 @@ button.primary:hover{background:linear-gradient(180deg,#c9ffdc,#2bff8a); border-
 .toolbar{display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-bottom:16px; padding:10px 14px;
   border:1px solid var(--line-2); border-radius:12px; background:linear-gradient(180deg, #0b1a10 0%, #07120b 100%);
   box-shadow:inset 0 0 24px rgba(0,0,0,.5)}
-.toolbar > label{color:var(--muted); font-size:12.5px; letter-spacing:.06em}
+.toolbar > label{color:var(--muted); font-size:var(--fs-body); letter-spacing:.06em}
 select{
   background:var(--well); color:var(--text); border:1px solid var(--line-2); border-radius:7px;
-  padding:7px 10px; font-family:var(--mono); font-size:13px; outline:none; color-scheme:dark; cursor:pointer;
+  padding:7px 10px; font-family:var(--mono); font-size:var(--fs-body); outline:none; color-scheme:dark; cursor:pointer;
   transition:border-color .15s, box-shadow .15s;
 }
 select:focus{border-color:var(--pb); box-shadow:0 0 0 2px rgba(var(--glow),.2), 0 0 10px rgba(var(--glow),.25)}
-.toggle{display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--muted); cursor:pointer; user-select:none}
+.toggle{display:flex; align-items:center; gap:7px; font-size:var(--fs-body); color:var(--muted); cursor:pointer; user-select:none}
 .toggle input{accent-color:var(--pb); width:15px; height:15px; margin:0; cursor:pointer}
 
 /* ---------- 统计卡 ---------- */
@@ -152,16 +160,16 @@ select:focus{border-color:var(--pb); box-shadow:0 0 0 2px rgba(var(--glow),.2), 
   border:1px solid var(--line-2);
   box-shadow:inset 0 0 30px rgba(0,0,0,.55), 0 0 16px rgba(var(--glow),.06);
 }
-.stat .label{font-family:var(--mono); font-size:11px; letter-spacing:.24em; color:var(--muted); margin-bottom:6px}
-.stat .value{font-family:var(--mono); font-size:26px; font-weight:800; letter-spacing:.01em; font-variant-numeric:tabular-nums; color:var(--pb-2); text-shadow:0 0 12px rgba(var(--glow),.45)}
+.stat .label{font-family:var(--mono); font-size:var(--fs-label); letter-spacing:.24em; color:var(--muted); margin-bottom:6px}
+.stat .value{font-family:var(--mono); font-size:var(--fs-num); font-weight:800; letter-spacing:.01em; font-variant-numeric:tabular-nums; color:var(--pb-2); text-shadow:0 0 12px rgba(var(--glow),.45); word-break:break-word}
 .stat .value.income, .stat .value.net-pos{color:#4dff9d; text-shadow:0 0 14px rgba(var(--glow),.55)}
 .stat .value.expense, .stat .value.net-neg{color:#ff6a4d; text-shadow:0 0 14px rgba(255,74,42,.5)}
 
 /* ---------- 表格 ---------- */
-table{width:100%; border-collapse:collapse; font-size:12.5px}
+table{width:100%; border-collapse:collapse; font-size:var(--fs-body)}
 th, td{text-align:right; padding:8px 10px; border-bottom:1px solid var(--line)}
 th:first-child, td:first-child{text-align:left}
-th{color:var(--pb); font-family:var(--mono); font-weight:700; font-size:11.5px; letter-spacing:.1em; white-space:nowrap;
+th{color:var(--pb); font-family:var(--mono); font-weight:700; font-size:var(--fs-label); letter-spacing:.1em; white-space:nowrap;
   background:rgba(var(--glow),.1); border-bottom:1px solid var(--line-2)}
 tbody tr:nth-child(even){background:rgba(var(--glow),.025)}
 tbody tr:hover{background:rgba(var(--glow),.075)}
@@ -169,17 +177,20 @@ tbody tr:last-child td{border-bottom:0}
 .pos{color:#4dff9d}
 .neg{color:var(--red-bright)}
 .num{font-variant-numeric:tabular-nums}
+/* 窄屏下表格可横向滚动，避免被 body overflow:clip 裁切 */
+.table-scroll{overflow-x:auto; max-width:100%}
+.table-scroll table{min-width:520px}
 
 /* ---------- 小节标题 ---------- */
-.section-title{font-size:14px; font-weight:800; margin:0 0 10px; color:var(--pb); letter-spacing:.06em}
+.section-title{font-size:var(--fs-title); font-weight:800; margin:0 0 10px; color:var(--pb); letter-spacing:.06em}
 .section-title .tag{color:var(--pb-2)}
 /* 直接位于卡片内的标题：同样做成深色标题条 + 左侧荧光绿竖条 */
 .card > .section-title{display:flex; align-items:center; gap:8px; position:relative; margin:-16px -16px 12px; padding:9px 14px 9px 18px;
-  font-family:var(--mono); font-size:12.5px; letter-spacing:.22em; color:var(--pb-2); text-shadow:0 0 8px rgba(var(--glow),.45);
+  font-family:var(--mono); font-size:var(--fs-title); letter-spacing:.22em; color:var(--pb-2); text-shadow:0 0 8px rgba(var(--glow),.45);
   background:linear-gradient(180deg, #0b1a10 0%, #07120b 100%); border-bottom:1px solid var(--line-2)}
 .card > .section-title::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--pb); box-shadow:0 0 10px rgba(var(--glow),.7)}
 .card > .section-title .tag{display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; border-radius:4px;
-  border:1px solid var(--line-3); color:var(--pb); background:rgba(var(--glow),.08); font-size:12px; letter-spacing:0; line-height:1; text-shadow:none}
+  border:1px solid var(--line-3); color:var(--pb); background:rgba(var(--glow),.08); font-size:var(--fs-body); letter-spacing:0; line-height:1; text-shadow:none}
 
 /* ---------- 其他 ---------- */
 .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
@@ -189,13 +200,13 @@ tbody tr:last-child td{border-bottom:0}
   .wrap{padding:14px 14px 26px}
 }
 .empty{color:var(--muted); text-align:center; padding:20px}
-.hint{color:var(--muted); font-size:12px; line-height:1.7}
+.hint{color:var(--muted); font-size:var(--fs-body); line-height:1.7}
 .pb-bar{display:flex; align-items:center; justify-content:space-between; gap:8px 18px; flex-wrap:wrap; margin:22px 0 0; padding:6px 2px;
   border-top:1px solid var(--line); border-bottom:1px solid var(--line);
-  font-family:var(--mono); font-size:10px; letter-spacing:.3em; color:var(--muted); text-shadow:0 0 6px rgba(var(--glow),.3)}
-.foot{margin-top:12px; color:var(--muted-2); font-size:11.5px; line-height:1.8}
+  font-family:var(--mono); font-size:var(--fs-micro); letter-spacing:.3em; color:var(--muted); text-shadow:0 0 6px rgba(var(--glow),.3)}
+.foot{margin-top:12px; color:var(--muted-2); font-size:var(--fs-label); line-height:1.8}
 details{margin-top:4px}
-summary{cursor:pointer; color:var(--pb); font-family:var(--mono); font-size:12.5px; letter-spacing:.08em; padding:2px 0}
+summary{cursor:pointer; color:var(--pb); font-family:var(--mono); font-size:var(--fs-body); letter-spacing:.08em; padding:2px 0}
 summary:hover{color:var(--pb-2)}
 summary::marker{color:var(--pb-3)}
 </style>
@@ -269,35 +280,43 @@ summary::marker{color:var(--pb-3)}
     <div class="grid-2">
       <div class="card">
         <div class="section-title">收入明细 <span class="tag">+</span></div>
-        <table>
-          <thead><tr><th>类别</th><th>笔数</th><th>金额（星币）</th></tr></thead>
-          <tbody id="incomeBody"></tbody>
-        </table>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>类别</th><th>笔数</th><th>金额（星币）</th></tr></thead>
+            <tbody id="incomeBody"></tbody>
+          </table>
+        </div>
       </div>
       <div class="card">
         <div class="section-title">支出明细 <span class="tag">−</span></div>
-        <table>
-          <thead><tr><th>类别</th><th>笔数</th><th>金额（星币）</th></tr></thead>
-          <tbody id="expenseBody"></tbody>
-        </table>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>类别</th><th>笔数</th><th>金额（星币）</th></tr></thead>
+            <tbody id="expenseBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
     <div class="card">
       <div class="section-title">按角色汇总</div>
-      <table>
-        <thead><tr><th>角色</th><th>收入</th><th>支出</th><th>结余</th><th>笔数</th></tr></thead>
-        <tbody id="charBody"></tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>角色</th><th>收入</th><th>支出</th><th>结余</th><th>笔数</th></tr></thead>
+          <tbody id="charBody"></tbody>
+        </table>
+      </div>
     </div>
 
     <div class="card">
       <details>
         <summary>查看当日全部交易明细</summary>
-        <table style="margin-top:10px;">
-          <thead><tr><th>时间</th><th>类型</th><th>角色</th><th>金额</th><th>余额</th><th>说明</th></tr></thead>
-          <tbody id="detailBody"></tbody>
-        </table>
+        <div class="table-scroll" style="margin-top:10px;">
+          <table>
+            <thead><tr><th>时间</th><th>类型</th><th>角色</th><th>金额</th><th>余额</th><th>说明</th></tr></thead>
+            <tbody id="detailBody"></tbody>
+          </table>
+        </div>
       </details>
     </div>
   </div>

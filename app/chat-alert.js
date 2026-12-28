@@ -1,0 +1,1817 @@
+/* CatsEye 频道预警：本地 EVE Chatlogs 监听 + 1–5 跳预警（纯本地运行，不上传） */
+(function () {
+  'use strict';
+  if (window.WCChatAlert) return;
+
+  var PREF_KEY = 'catseye_chat_alert_v1';
+  var DB_NAME = 'catseye_chat_alert_fs';
+  var INTEL_CMD_NV = ['nv', 'novisual', 'no visual', '未知', '无船', '未探明'];
+  var INTEL_CMD_CLR = ['clr', 'clear', '已清空', '清空', '清'];
+  var STRIP_PUNCT = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function clamp(v, a, b) {
+    v = Number(v);
+    return isFinite(v) ? Math.max(a, Math.min(b, v)) : a;
+  }
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function fmtClock(d) {
+    d = d instanceof Date ? d : new Date(d);
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+
+  /* ============================================================
+   * 地图数据：星系索引 / 星门邻接表 / 舰船名
+   * ============================================================ */
+  var MAP = window.WC_MAP || {};
+  var SYS = Array.isArray(MAP.s) ? MAP.s : [];
+  var IDX_BY_ID = new Map();
+  var SYS_BY_KEY = new Map();
+  var sysInfo = [];
+  var SYS_OPTS = [];
+
+  SYS.forEach(function (row, idx) {
+    var info = {
+      idx: idx,
+      id: row[0],
+      name: row[1] || String(row[0]),
+      zh: row[2] || '',
+      x: Number(row[3]) || 0,
+      // CatsEye 星图纵轴为 -row[4]（与 map.js 中 y:-t[4] 保持一致）
+      y: -(Number(row[4]) || 0)
+    };
+    sysInfo.push(info);
+    IDX_BY_ID.set(info.id, idx);
+    [info.name, info.zh].forEach(function (k) {
+      k = k && String(k).trim().toLowerCase();
+      if (k && !SYS_BY_KEY.has(k)) SYS_BY_KEY.set(k, idx);
+    });
+    SYS_OPTS.push({ idx: idx, name: info.name, zh: info.zh });
+  });
+
+  var ADJ = SYS.map(function () { return []; });
+  (function buildAdj() {
+    var g = Array.isArray(MAP.g) ? MAP.g : [];
+    for (var i = 0; i + 1 < g.length; i += 2) {
+      var a = g[i], b = g[i + 1];
+      if (a >= 0 && a < SYS.length && b >= 0 && b < SYS.length && a !== b) {
+        ADJ[a].push(b);
+        ADJ[b].push(a);
+      }
+    }
+  })();
+
+  function cleanTokenKey(s) {
+    return String(s || '').replace(STRIP_PUNCT, '').trim().toLowerCase();
+  }
+  function resolveSys(token) {
+    var raw = String(token == null ? '' : token).trim();
+    if (!raw) return -1;
+    var k = raw.toLowerCase();
+    if (SYS_BY_KEY.has(k)) return SYS_BY_KEY.get(k);
+    var c = cleanTokenKey(raw);
+    if (c && SYS_BY_KEY.has(c)) return SYS_BY_KEY.get(c);
+    if (/^\d{5,}$/.test(c)) {
+      var id = +c;
+      if (IDX_BY_ID.has(id)) return IDX_BY_ID.get(id);
+    }
+    return -1;
+  }
+
+  var SHIP_NAME_SET = new Set();
+  function loadShipSet() {
+    var sh = window.WC_SHIPS;
+    if (!sh || !Array.isArray(sh.t)) return false;
+    for (var i = 0; i < sh.t.length; i++) {
+      var row = sh.t[i];
+      for (var j = 2; j < row.length; j++) {
+        if (typeof row[j] === 'string') {
+          var v = row[j].trim().toLowerCase();
+          if (v && v.length > 1 && v !== '0') SHIP_NAME_SET.add(v);
+        }
+      }
+    }
+    return true;
+  }
+
+  /* ============================================================
+   * 偏好与状态
+   * ============================================================ */
+  function defaultPrefs() {
+    return {
+      watch: [],
+      range: 1,
+      channels: [],
+      folderName: '',
+      cardOpen: true,
+      settings: { sound: true, notify: false, autoFollow: false, redSec: 60, yellowSec: 60 }
+    };
+  }
+  function normalizePrefs(raw) {
+    var d = defaultPrefs();
+    if (!raw || typeof raw !== 'object') return d;
+    d.watch = (Array.isArray(raw.watch) ? raw.watch : []).filter(function (v) {
+      return typeof v === 'number' && IDX_BY_ID.has(v);
+    });
+    d.range = clamp(parseInt(raw.range, 10) || 1, 1, 5);
+    d.channels = Array.from(new Set((Array.isArray(raw.channels) ? raw.channels : [])
+      .filter(function (v) { return typeof v === 'string' && v.trim(); })
+      .map(function (v) { return v.trim(); })));
+    d.folderName = typeof raw.folderName === 'string' ? raw.folderName : '';
+    d.cardOpen = raw.cardOpen !== false;
+    var st = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+    d.settings.sound = st.sound !== false;
+    d.settings.notify = !!st.notify;
+    d.settings.autoFollow = !!st.autoFollow;
+    d.settings.redSec = clamp(Math.round(Number(st.redSec) || 60), 30, 300);
+    d.settings.yellowSec = clamp(Math.round(Number(st.yellowSec) || 60), 30, 300);
+    return d;
+  }
+  function loadPrefs() {
+    try { return normalizePrefs(JSON.parse(localStorage.getItem(PREF_KEY) || 'null')); }
+    catch (e) { return defaultPrefs(); }
+  }
+  function savePrefs() {
+    try {
+      localStorage.setItem(PREF_KEY, JSON.stringify({
+        watch: S.watchSystems.map(function (idx) { return sysInfo[idx].id; }),
+        range: S.watchRange,
+        channels: S.watchChannels,
+        folderName: S.folderName || (S.chat && S.chat.name) || '',
+        cardOpen: S.cardOpen,
+        settings: S.settings
+      }));
+    } catch (e) {}
+  }
+
+  var prefs = loadPrefs();
+  var S = {
+    watchSystems: prefs.watch.map(function (id) { return IDX_BY_ID.get(id); })
+      .filter(function (i) { return i != null; }),
+    watchRange: prefs.range,
+    watchChannels: prefs.channels.slice(),
+    folderName: prefs.folderName,
+    cardOpen: prefs.cardOpen,
+    settings: prefs.settings,
+    activeIntel: new Map(),
+    leaveRings: new Map(),
+    lastIntelSys: null,
+    intelSeq: 0,
+    feed: [],
+    pending: new Map(),
+    uiDirty: false,
+    distCache: new Map(),
+    bannerTimer: null,
+    bannerHideTimer: null,
+    bannerSys: '',
+    chat: {
+      handle: null,
+      name: '',
+      connected: false,
+      needsPermission: false,
+      error: '',
+      files: new Map(),
+      offsets: new Map(),
+      encodings: new Map(),
+      channelMap: new Map(),
+      uiChannels: [],
+      timer: null,
+      scanning: false,
+      lastListTs: 0,
+      lastScan: 0,
+      lastFile: ''
+    }
+  };
+
+  /* ============================================================
+   * 预警距离（以预警星系为起点，按星门 BFS，1–5 跳）
+   * ============================================================ */
+  function gateDistancesLimited(start, max) {
+    var key = start + ':' + max;
+    if (S.distCache.has(key)) return S.distCache.get(key);
+    var dist = new Map();
+    dist.set(start, 0);
+    var q = [start], h = 0;
+    while (h < q.length) {
+      var u = q[h++], d = dist.get(u);
+      if (d >= max) continue;
+      var nb = ADJ[u] || [];
+      for (var i = 0; i < nb.length; i++) {
+        var v = nb[i];
+        if (!dist.has(v)) {
+          dist.set(v, d + 1);
+          q.push(v);
+        }
+      }
+    }
+    if (S.distCache.size > 120) S.distCache.clear();
+    S.distCache.set(key, dist);
+    return dist;
+  }
+
+  function nearestWatchFor(sysIdx) {
+    var best = null;
+    for (var i = 0; i < S.watchSystems.length; i++) {
+      var w = S.watchSystems[i];
+      if (!sysInfo[w]) continue;
+      var d = w === sysIdx ? 0 : gateDistancesLimited(w, S.watchRange).get(sysIdx);
+      if (d != null && d <= S.watchRange && (!best || d < best.dist)) {
+        best = { dist: d, watchIdx: w, watchName: sysInfo[w].name };
+      }
+    }
+    return best;
+  }
+
+  /* ============================================================
+   * 情报解析（支持星系/敌对ID/船型/人数任意位置、clr、nv）
+   * ============================================================ */
+  function splitIntelLine(raw) {
+    var s = String(raw == null ? '' : raw).replace(/^\uFEFF/, '').trim();
+    if (!s) return { speaker: '', content: '' };
+    s = s.replace(/^\[\s*\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?\s*\]\s*/, '');
+    s = s.replace(/^\[\s*\d{1,2}:\d{2}(?::\d{2})?\s*\]\s*/, '');
+    var speaker = '';
+    var gt = s.indexOf(' > ');
+    if (gt >= 0 && gt <= 48) {
+      speaker = s.slice(0, gt).trim();
+      s = s.slice(gt + 3).trim();
+    } else {
+      var m = s.match(/^([^<>]{1,40})>\s*(.+)$/);
+      if (m && /[A-Za-z0-9\u4e00-\u9fa5]/.test(m[2])) {
+        speaker = m[1].trim();
+        s = m[2].trim();
+      }
+    }
+    return { speaker: speaker, content: s };
+  }
+
+  function isIgnoredChannelNotice(speaker, content) {
+    if (/^(EVE\s*系统|EVE\s*System)$/i.test(String(speaker || '').trim())) return true;
+    return /频道置顶信息|频道更换为|频道公告|Channel changed to|Channel MOTD/i.test(String(content || ''));
+  }
+
+  function parseIntelPayload(rawContent) {
+    var s = String(rawContent == null ? '' : rawContent).replace(/<[^>]+>/g, ' ');
+    s = s.replace(/[*＊★☆]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!s || /频道更换为|频道置顶信息|频道公告|Channel changed to|Channel MOTD/i.test(s)) return null;
+    var tokens = s.split(' ');
+    var count = '';
+    var restTokens = [];
+    for (var i = 0; i < tokens.length; i++) {
+      var t = tokens[i];
+      var m = t.match(/^[xX×]?(\d{1,3})(\+?)(?:人)?$/);
+      if (m && !count && resolveSys(t) < 0) {
+        count = m[1] + (m[2] || '');
+        continue;
+      }
+      restTokens.push(t);
+    }
+    tokens = restTokens;
+    if (!tokens.length) return null;
+
+    function low(v) { return String(v).toLowerCase(); }
+    var cleaned = tokens.map(function (v) { return v.replace(STRIP_PUNCT, ''); });
+    var sysPos = -1, sysIdx = -1;
+    for (var p = 0; p < cleaned.length; p++) {
+      if (!cleaned[p]) continue;
+      var idx = resolveSys(cleaned[p]);
+      if (idx >= 0) { sysPos = p; sysIdx = idx; break; }
+    }
+    if (sysPos < 0) {
+      var c0 = tokens[0] ? low(tokens[0]) : '';
+      if (INTEL_CMD_CLR.indexOf(c0) >= 0) {
+        var pwords = tokens.slice(1).filter(function (v) { return INTEL_CMD_NV.indexOf(low(v)) < 0; });
+        return { kind: 'clr', sysIdx: null, pilot: pwords.join(' '), count: count };
+      }
+      if (INTEL_CMD_NV.indexOf(c0) >= 0) {
+        var nwords = tokens.slice(1).filter(function (v) { return INTEL_CMD_NV.indexOf(low(v)) < 0; });
+        return { kind: 'intel', sysIdx: null, pilot: nwords.length ? nwords.join(' ') : '—', ship: '未探明', nv: true, count: count };
+      }
+      return null;
+    }
+    var rest = tokens.filter(function (_, i2) { return i2 !== sysPos; });
+    if (!rest.length) return null;
+    if (rest.length === 1 && INTEL_CMD_CLR.indexOf(low(rest[0])) >= 0) {
+      return { kind: 'clr', sysIdx: sysIdx, pilot: '', count: count };
+    }
+    var restLow = rest.map(low);
+    if (restLow.some(function (v) { return INTEL_CMD_CLR.indexOf(v) >= 0; })) {
+      var cwords = rest.filter(function (v, i3) {
+        return INTEL_CMD_CLR.indexOf(restLow[i3]) < 0 && INTEL_CMD_NV.indexOf(restLow[i3]) < 0;
+      });
+      return { kind: 'clr', sysIdx: sysIdx, pilot: cwords.join(' '), count: count };
+    }
+    var nvFlag = false;
+    var words = [];
+    for (var w = 0; w < rest.length; w++) {
+      if (INTEL_CMD_NV.indexOf(low(rest[w])) >= 0) { nvFlag = true; continue; }
+      words.push(rest[w]);
+    }
+    if (!words.length) {
+      if (nvFlag) return { kind: 'intel', sysIdx: sysIdx, pilot: '—', ship: '未探明', nv: true, count: count };
+      return null;
+    }
+    if (nvFlag) return { kind: 'intel', sysIdx: sysIdx, pilot: words.join(' '), ship: '未探明', nv: true, count: count };
+    if (words.length < 2) return null;
+    var ws = words.slice();
+    var pilot = ws.join(' ');
+    var ship = '未探明';
+    var shipFound = false;
+    for (var k = Math.min(3, ws.length - 1); k >= 1; k--) {
+      var cand = ws.slice(ws.length - k).join(' ');
+      var isCnShip = k === 1 && /级$/.test(cand);
+      if (SHIP_NAME_SET.has(low(cand)) || isCnShip) {
+        var pname = ws.slice(0, ws.length - k).join(' ');
+        if (pname) { pilot = pname; ship = cand; shipFound = true; }
+        break;
+      }
+    }
+    if (!shipFound && /^(unknown|未知|未探明)$/i.test(ws[ws.length - 1])) {
+      var p2 = ws.slice(0, -1).join(' ');
+      if (p2) { pilot = p2; ship = '未探明'; shipFound = true; }
+    }
+    if (!shipFound) {
+      // 没写船型（如 “39P-1J*  Tigan Rapanos”）时整段作为敌对 ID，船型记为未探明。
+      // 含问号/感叹号或长句的普通聊天不当作情报，避免误报。
+      if (!nvFlag && (/[?？!！]/.test(s) || ws.length > 4)) return null;
+      pilot = ws.join(' ');
+      ship = '未探明';
+    }
+    if (!pilot) return null;
+    return { kind: 'intel', sysIdx: sysIdx, pilot: pilot, ship: ship, nv: false, count: count };
+  }
+
+  function applyIntelPayload(p, raw, meta) {
+    if (!p) return false;
+    meta = meta || {};
+    var sysIdx = p.sysIdx;
+    if (sysIdx == null) {
+      if (S.lastIntelSys == null) return false;
+      sysIdx = S.lastIntelSys;
+    }
+    if (p.kind === 'clr') {
+      clearIntel(sysIdx, raw, meta, p.pilot || '', p.count || '');
+      return true;
+    }
+    addIntel(sysIdx, { pilot: p.pilot, ship: p.ship, nv: !!p.nv, count: p.count || '' }, meta);
+    return true;
+  }
+
+  function ingestIntelMessage(raw, meta) {
+    var line = splitIntelLine(raw);
+    if (!line.content || isIgnoredChannelNotice(line.speaker, line.content)) return false;
+    return applyIntelPayload(parseIntelPayload(line.content), raw, meta || {});
+  }
+
+  function looksLikeIntelFragment(text) {
+    var s = String(text || '').replace(/[*＊★☆]/g, ' ').trim();
+    if (!s) return false;
+    var parts = s.split(/\s+/);
+    for (var i = 0; i < parts.length; i++) {
+      var t = parts[i], low = t.toLowerCase();
+      if (/^[xX×]?\d{1,3}\+?(?:人)?$/.test(t)) return true;
+      if (INTEL_CMD_NV.indexOf(low) >= 0 || INTEL_CMD_CLR.indexOf(low) >= 0) return true;
+      if (/级$/.test(t) || SHIP_NAME_SET.has(low)) return true;
+    }
+    return false;
+  }
+
+  function sameIntelPayload(a, b) {
+    if (!a || !b) return false;
+    return a.kind === b.kind && a.sysIdx === b.sysIdx && (a.pilot || '') === (b.pilot || '') &&
+      (a.ship || '') === (b.ship || '') && !!a.nv === !!b.nv && (a.count || '') === (b.count || '');
+  }
+
+  function pendingSet(key, val) {
+    S.pending.set(key, val);
+    if (S.pending.size > 300) {
+      var first = S.pending.keys().next().value;
+      if (first != null) S.pending.delete(first);
+    }
+  }
+
+  function ingestIntelLine(raw, meta) {
+    meta = meta || {};
+    var line = splitIntelLine(raw);
+    var content = line.content;
+    if (!content || isIgnoredChannelNotice(line.speaker, content)) return false;
+    var speaker = line.speaker || '';
+    var key = String(meta.ctxKey || meta.file || 'default') + '\u0001' + speaker;
+    var p0 = parseIntelPayload(content);
+    if (p0) {
+      var ok = applyIntelPayload(p0, raw, meta);
+      if (ok) {
+        if (p0.kind === 'intel' && (p0.nv || (p0.ship === '未探明' && !p0.count))) {
+          pendingSet(key, { anchor: content, anchorPayload: p0, items: [] });
+        } else {
+          S.pending.delete(key);
+        }
+      }
+      return ok;
+    }
+    var st = S.pending.get(key) || { anchor: '', anchorPayload: null, items: [] };
+    if (st.anchor) {
+      if (!looksLikeIntelFragment(content)) return false;
+      st.items.push(content);
+      if (st.items.length > 3) st.items = st.items.slice(-3);
+      var combined = st.anchor + ' ' + st.items.join(' ');
+      var p = parseIntelPayload(combined);
+      if (p) {
+        if (p.kind === 'clr' || !sameIntelPayload(p, st.anchorPayload)) {
+          var ok2 = applyIntelPayload(p, raw, meta);
+          if (ok2) {
+            if (p.kind === 'clr') S.pending.delete(key);
+            else pendingSet(key, { anchor: combined, anchorPayload: p, items: [] });
+            return true;
+          }
+        } else {
+          pendingSet(key, { anchor: st.anchor, anchorPayload: st.anchorPayload, items: [] });
+        }
+      } else {
+        pendingSet(key, st);
+      }
+      return false;
+    }
+    st.items.push(content);
+    if (st.items.length > 3) st.items = st.items.slice(-3);
+    for (var k = 2; k <= st.items.length; k++) {
+      var comb = st.items.slice(-k).join(' ');
+      var pk = parseIntelPayload(comb);
+      if (pk) {
+        var ok3 = applyIntelPayload(pk, raw, meta);
+        if (ok3) {
+          if (pk.kind === 'intel') pendingSet(key, { anchor: comb, anchorPayload: pk, items: [] });
+          else S.pending.delete(key);
+          return true;
+        }
+      }
+    }
+    pendingSet(key, st);
+    return false;
+  }
+
+  /* ============================================================
+   * 目标状态 / 播报
+   * ============================================================ */
+  function pushFeed(e) {
+    S.feed.unshift(e);
+    if (S.feed.length > 80) S.feed.length = 80;
+  }
+
+  function recomputeIntelRanges() {
+    var anyActiveRing = false;
+    S.activeIntel.forEach(function (entry) {
+      var nw = nearestWatchFor(entry.sysIdx);
+      entry.dist = nw ? nw.dist : null;
+      entry.watchName = nw ? nw.watchName : '';
+      entry.inRange = !!nw;
+      if (entry.inRange) anyActiveRing = true;
+    });
+    S.leaveRings.forEach(function (r, idx) {
+      if (!nearestWatchFor(idx)) S.leaveRings.delete(idx);
+    });
+    if (anyActiveRing || S.watchSystems.length || S.leaveRings.size) wakeRings();
+    scheduleUI();
+  }
+
+  function addIntel(sysIdx, info, meta) {
+    meta = meta || {};
+    var s = sysInfo[sysIdx];
+    if (!s) return;
+    var nw = nearestWatchFor(sysIdx);
+    var entry = {
+      id: ++S.intelSeq,
+      type: 'intel',
+      sysIdx: sysIdx,
+      sysName: s.name,
+      pilot: info.pilot || '—',
+      ship: info.ship || '未探明',
+      nv: !!info.nv,
+      count: info.count || '',
+      ts: Date.now(),
+      source: meta.source || 'chatlog',
+      file: meta.file || '',
+      dist: nw ? nw.dist : null,
+      watchName: nw ? nw.watchName : '',
+      inRange: !!nw
+    };
+    S.activeIntel.set(sysIdx, entry);
+    S.leaveRings.delete(sysIdx);
+    S.lastIntelSys = sysIdx;
+    pushFeed(entry);
+    if (entry.inRange) {
+      wakeRings();
+      triggerAlert(entry);
+      if (S.settings.autoFollow) locateSystem(entry.sysName);
+    }
+    scheduleUI();
+  }
+
+  function clearIntel(sysIdx, raw, meta, pilot, count) {
+    meta = meta || {};
+    var s = sysInfo[sysIdx];
+    if (!s) return;
+    var prev = S.activeIntel.get(sysIdx);
+    var nw = nearestWatchFor(sysIdx);
+    var range = nw || (prev && prev.inRange ? { dist: prev.dist, watchName: prev.watchName } : null);
+    S.activeIntel.delete(sysIdx);
+    S.leaveRings.delete(sysIdx);
+    S.lastIntelSys = sysIdx;
+    var entry = {
+      id: ++S.intelSeq,
+      type: 'clr',
+      cleared: true,
+      sysIdx: sysIdx,
+      sysName: s.name,
+      pilot: pilot || '',
+      ship: '',
+      count: count || '',
+      nv: false,
+      ts: Date.now(),
+      source: meta.source || 'chatlog',
+      file: meta.file || '',
+      dist: range ? range.dist : null,
+      watchName: range ? range.watchName : '',
+      inRange: !!range
+    };
+    pushFeed(entry);
+    if (entry.inRange) {
+      S.leaveRings.set(sysIdx, { until: Date.now() + clamp(S.settings.yellowSec, 30, 300) * 1000, ts: Date.now() });
+      wakeRings();
+      triggerAlert(entry);
+    }
+    scheduleUI();
+  }
+
+  function rangeBadgeText(e) {
+    if (!e.inRange) return '范围外';
+    if (e.dist === 0) return '预警星系';
+    return '距 ' + e.watchName + ' ' + e.dist + ' 跳';
+  }
+
+  function bannerText(e, sev) {
+    var isLeave = sev === 'leave';
+    var rangeTxt = e.inRange ? (e.dist === 0 ? '预警星系' : '距 ' + e.watchName + ' ' + e.dist + ' 跳') : '范围外';
+    if (isLeave) {
+      return {
+        kicker: '目标离开 · 黄色预警',
+        title: '<span class="ca-b-sys">' + esc(e.sysName) + '</span><span class="ca-b-dist">' + esc(rangeTxt) + '</span>',
+        sub: (e.pilot ? e.pilot + ' · ' : '') + (e.count ? '人数 ' + e.count + ' · ' : '') + '已离开 · ' + fmtClock(new Date(e.ts))
+      };
+    }
+    return {
+      kicker: e.nv ? '未探明目标 · 橙色预警' : '敌对活动 · 红色预警',
+      title: '<span class="ca-b-sys">' + esc(e.sysName) + '</span><span class="ca-b-dist">' + esc(rangeTxt) + '</span>' +
+        (e.count ? '<span class="ca-b-cnt">' + esc(e.count) + ' 人</span>' : ''),
+      sub: e.pilot + ' · ' + e.ship + (e.count ? ' · 人数 ' + e.count : '') + ' · ' + fmtClock(new Date(e.ts))
+    };
+  }
+
+  function triggerAlert(e) {
+    var banner = $('caBanner');
+    if (!banner) return;
+    var isLeave = !!(e.cleared || e.type === 'clr');
+    var sev = isLeave ? 'leave' : (e.nv ? 'warn' : 'danger');
+    var sec = clamp(isLeave ? S.settings.yellowSec : S.settings.redSec, 30, 300);
+    var info = bannerText(e, sev);
+    var k = $('caBannerKicker'), t = $('caBannerTitle'), sub = $('caBannerSub'), bar = $('caBannerBar');
+    if (k) k.textContent = info.kicker;
+    if (t) t.innerHTML = info.title;
+    if (sub) sub.textContent = info.sub;
+
+    banner.className = 'ca-banner ' + sev;
+    banner.dataset.kind = sev;
+    banner.hidden = false;
+    banner.style.setProperty('--ca-dur', sec + 's');
+    if (bar) {
+      bar.style.animation = 'none';
+      void bar.offsetWidth;
+      bar.style.animation = 'ca-countdown ' + sec + 's linear forwards';
+    }
+    void banner.offsetWidth;
+    banner.classList.add('show');
+    S.bannerSys = e.sysName;
+
+    clearTimeout(S.bannerTimer);
+    S.bannerTimer = setTimeout(hideBanner, sec * 1000);
+    beep(sev);
+    showNotify(e, sev);
+  }
+
+  function hideBanner() {
+    clearTimeout(S.bannerTimer);
+    S.bannerTimer = null;
+    var b = $('caBanner');
+    if (!b) return;
+    b.classList.remove('show');
+    clearTimeout(S.bannerHideTimer);
+    S.bannerHideTimer = setTimeout(function () {
+      if (b && !b.classList.contains('show')) b.hidden = true;
+    }, 260);
+  }
+
+  /* ============================================================
+   * 地图圈：预警星系绿色高亮圈，范围内目标红圈，clr 离开黄圈（持续 yellowSec）
+   * ============================================================ */
+  var ringCanvas = null;
+  var ringCtx = null;
+  var ringRaf = 0;
+  var RING_GREEN = '43, 255, 138';
+  var RING_RED = '255, 77, 90';
+  var RING_YELLOW = '255, 213, 74';
+
+  function ensureRingCanvas() {
+    if (ringCanvas && ringCanvas.parentNode) return ringCanvas;
+    var map = $('map');
+    if (!map || !map.parentNode) return null;
+    ringCanvas = $('caRings');
+    if (!ringCanvas) {
+      ringCanvas = document.createElement('canvas');
+      ringCanvas.id = 'caRings';
+      ringCanvas.className = 'ca-rings';
+      ringCanvas.setAttribute('aria-hidden', 'true');
+      map.parentNode.insertBefore(ringCanvas, map.nextSibling);
+    }
+    ringCtx = ringCanvas.getContext('2d');
+    return ringCanvas;
+  }
+
+  function hasMapRings() {
+    if (S.watchSystems.length) return true;
+    if (S.leaveRings.size) return true;
+    var any = false;
+    S.activeIntel.forEach(function (e) { if (e && e.inRange) any = true; });
+    return any;
+  }
+
+  function wakeRings() {
+    ensureRingCanvas();
+    if (!ringCanvas || ringRaf) return;
+    ringRaf = requestAnimationFrame(drawRings);
+  }
+
+  function drawWatchRing(ctx, sx, sy, r) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(' + RING_GREEN + ',0.24)';
+    ctx.lineWidth = 4.2;
+    ctx.shadowColor = 'rgba(' + RING_GREEN + ',0.75)';
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(' + RING_GREEN + ',0.95)';
+    ctx.lineWidth = 1.8;
+    ctx.shadowBlur = 6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRingShape(ctx, sx, sy, color, base, phase, alphaMul) {
+    var pulse = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2); // 0 → 1 → 0 呼吸
+    var r1 = base + pulse * Math.max(6, base * 0.55);
+    var a1 = (0.95 - pulse * 0.5) * alphaMul;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(sx, sy, r1, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(' + color + ',' + a1.toFixed(3) + ')';
+    ctx.lineWidth = 2.3;
+    ctx.shadowColor = 'rgba(' + color + ',0.95)';
+    ctx.shadowBlur = 10 + pulse * 8;
+    ctx.stroke();
+    var r2 = Math.max(4, base * 0.5) + pulse * base * 0.14;
+    var a2 = (0.34 + 0.3 * (1 - pulse)) * alphaMul;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r2, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(' + color + ',' + a2.toFixed(3) + ')';
+    ctx.lineWidth = 1.2;
+    ctx.shadowBlur = 5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRings() {
+    ringRaf = 0;
+    var now = Date.now();
+    var perf = (window.performance && performance.now) ? performance.now() : now;
+    S.leaveRings.forEach(function (r, idx) {
+      if (!r || r.until <= now) S.leaveRings.delete(idx);
+    });
+    ensureRingCanvas();
+    if (!ringCanvas || !ringCtx) return;
+    var view = window.WCMapView && window.WCMapView.get ? window.WCMapView.get() : null;
+    if (!view || !(view.w > 2) || !(view.h > 2) || !isFinite(view.k) || view.k <= 0) {
+      if (hasMapRings()) ringRaf = requestAnimationFrame(drawRings);
+      return;
+    }
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var W = Math.round(view.w), H = Math.round(view.h);
+    var bw = Math.max(1, Math.round(W * dpr)), bh = Math.max(1, Math.round(H * dpr));
+    if (ringCanvas.width !== bw || ringCanvas.height !== bh) {
+      ringCanvas.width = bw;
+      ringCanvas.height = bh;
+    }
+    var ctx = ringCtx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    var base = clamp(10 + view.k * 1.8, 11, 28);
+    var sec = perf / 1000;
+    var watchR = clamp(8 + view.k * 1.15, 9, 19);
+    // 先画预警星系的绿色高亮圈（红/黄预警圈在其上叠加）
+    S.watchSystems.forEach(function (idx) {
+      var info = sysInfo[idx];
+      if (!info) return;
+      var sx = info.x * view.k + view.ox, sy = info.y * view.k + view.oy;
+      if (sx < -80 || sy < -80 || sx > W + 80 || sy > H + 80) return;
+      drawWatchRing(ctx, sx, sy, watchR);
+    });
+    var drawn = new Set();
+    S.activeIntel.forEach(function (e, idx) {
+      if (!e || !e.inRange) return;
+      var info = sysInfo[idx];
+      if (!info) return;
+      var sx = info.x * view.k + view.ox, sy = info.y * view.k + view.oy;
+      if (sx < -80 || sy < -80 || sx > W + 80 || sy > H + 80) return;
+      drawn.add(idx);
+      var phase = (sec / 1.6 + (idx % 7) * 0.11) % 1;
+      drawRingShape(ctx, sx, sy, RING_RED, base, phase, 1);
+    });
+    S.leaveRings.forEach(function (r, idx) {
+      if (drawn.has(idx)) return;
+      var info = sysInfo[idx];
+      if (!info) return;
+      var remain = r.until - now;
+      if (remain <= 0) return;
+      var sx = info.x * view.k + view.ox, sy = info.y * view.k + view.oy;
+      if (sx < -80 || sy < -80 || sx > W + 80 || sy > H + 80) return;
+      var phase = (sec / 1.6 + (idx % 7) * 0.11) % 1;
+      var fade = Math.min(1, remain / 800);
+      drawRingShape(ctx, sx, sy, RING_YELLOW, base, phase, fade);
+    });
+    if (hasMapRings()) ringRaf = requestAnimationFrame(drawRings);
+  }
+
+  /* ============================================================
+   * 提示音 / 浏览器通知
+   * ============================================================ */
+  var audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { audioCtx = null; }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      try { audioCtx.resume().catch(function () {}); } catch (e) {}
+    }
+    return audioCtx;
+  }
+  var BEEP_REPEAT = 3;
+  function beep(sev) {
+    if (!S.settings.sound) return;
+    var ac = ensureAudio();
+    if (!ac) return;
+    try {
+      var now = ac.currentTime;
+      var seq = sev === 'leave' ? [560, 440] : (sev === 'warn' ? [640, 520] : [940, 760, 940]);
+      var noteGap = 0.15;
+      var roundGap = 0.26;
+      var roundDur = (seq.length - 1) * noteGap + 0.16 + roundGap;
+      for (var r = 0; r < BEEP_REPEAT; r++) {
+        var base = now + r * roundDur;
+        seq.forEach(function (f, i) {
+          var o = ac.createOscillator(), g = ac.createGain();
+          o.type = 'triangle';
+          o.frequency.value = f;
+          var t0 = base + i * noteGap;
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(0.16, t0 + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+          o.connect(g);
+          g.connect(ac.destination);
+          o.start(t0);
+          o.stop(t0 + 0.16);
+        });
+      }
+    } catch (e) {}
+  }
+  function showNotify(e, sev) {
+    if (!S.settings.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      var isLeave = sev === 'leave';
+      var distTxt = e.dist === 0 ? '位于预警星系' : (e.inRange ? ('距 ' + e.watchName + ' ' + e.dist + ' 跳内') : '范围外');
+      var title = isLeave
+        ? ('CatsEye 频道预警 · 目标离开 · ' + e.sysName)
+        : (e.nv ? ('CatsEye 频道预警 · 未探明 · ' + e.sysName) : ('CatsEye 频道预警 · ' + e.sysName));
+      var body = isLeave
+        ? ((e.pilot || '敌对目标') + (e.count ? ' · 人数 ' + e.count : '') + ' · 已离开 · ' + distTxt)
+        : (e.pilot + ' · ' + e.ship + (e.count ? ' · 人数 ' + e.count : '') + ' · ' + distTxt);
+      var n = new Notification(title, { body: body, tag: 'catseye-chat-' + e.sysIdx });
+      n.onclick = function () {
+        try { window.focus(); locateSystem(e.sysName); } catch (err) {}
+        try { n.close(); } catch (err) {}
+      };
+    } catch (err) {}
+  }
+
+  /* ============================================================
+   * 本地 EVE Chatlogs（File System Access API + IndexedDB）
+   * ============================================================ */
+  function idbOpen() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('no indexedDB')); return; }
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function () {
+        if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv');
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  async function idbSet(key, val) {
+    var db = await idbOpen();
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(val, key);
+      tx.oncomplete = function () { resolve(); };
+      tx.onerror = function () { reject(tx.error); };
+    });
+  }
+  async function idbGet(key) {
+    var db = await idbOpen();
+    return new Promise(function (resolve, reject) {
+      var req = db.transaction('kv', 'readonly').objectStore('kv').get(key);
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function detectUtf16(bytes) {
+    if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) return true;
+    if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) return false;
+    var n = Math.min(bytes.length, 400) & ~1;
+    if (n < 8) return false;
+    var zEven = 0, zOdd = 0;
+    for (var i = 0; i < n; i += 2) {
+      if (bytes[i] === 0) zEven++;
+      if (bytes[i + 1] === 0) zOdd++;
+    }
+    return zOdd > zEven && zOdd > n / 10;
+  }
+  function decodeChatBuffer(buf, utf16) {
+    try { return new TextDecoder(utf16 ? 'utf-16le' : 'utf-8').decode(buf).replace(/^\uFEFF/, ''); }
+    catch (e) { return ''; }
+  }
+
+  function channelFromFileName(name) {
+    var base = String(name || '').replace(/\.?txt$/i, '').trim();
+    var i = base.indexOf('_');
+    if (i > 0) return base.slice(0, i).trim();
+    return base;
+  }
+  function channelWatched(fileName) {
+    return S.watchChannels.indexOf(channelFromFileName(fileName)) >= 0;
+  }
+  function clearOffsetsForChannel(ch) {
+    Array.from(S.chat.offsets.keys()).forEach(function (name) {
+      if (channelFromFileName(name) === ch) S.chat.offsets.delete(name);
+    });
+    Array.from(S.chat.encodings.keys()).forEach(function (name) {
+      if (channelFromFileName(name) === ch) S.chat.encodings.delete(name);
+    });
+  }
+  function requestScan() {
+    var ch = S.chat;
+    if (!ch.connected || !ch.handle) return;
+    if (ch.scanning) {
+      clearTimeout(ch.rescanTimer);
+      ch.rescanTimer = setTimeout(requestScan, 250);
+      return;
+    }
+    scanChatlogs();
+  }
+  function toggleWatchChannel(ch) {
+    if (!ch) return;
+    var i = S.watchChannels.indexOf(ch);
+    if (i >= 0) S.watchChannels.splice(i, 1);
+    else S.watchChannels.push(ch);
+    clearOffsetsForChannel(ch);
+    savePrefs();
+    scheduleUI();
+    requestScan();
+  }
+  function setAllWatchChannels(all) {
+    if (all) {
+      var names = [];
+      S.chat.channelMap.forEach(function (_, ch) { if (names.indexOf(ch) < 0) names.push(ch); });
+      S.watchChannels.forEach(function (ch) { if (names.indexOf(ch) < 0) names.push(ch); });
+      S.watchChannels = names;
+    } else {
+      S.watchChannels = [];
+    }
+    S.chat.offsets.clear();
+    S.chat.encodings.clear();
+    savePrefs();
+    scheduleUI();
+    requestScan();
+  }
+
+  function chatStatusHTML() {
+    if (S.chat.error) return '读取异常：' + esc(S.chat.error);
+    if (S.chat.connected) {
+      var wc = S.watchChannels.length;
+      if (!wc) return '已连接 <b>' + esc(S.chat.name || 'Chatlogs') + '</b>，但尚未选择预警频道 — 请在下方勾选（可多选）。';
+      var activeLogs = 0;
+      S.chat.files.forEach(function (f) { if (channelWatched(f.name)) activeLogs++; });
+      return '已连接 <b>' + esc(S.chat.name || 'Chatlogs') + '</b> · 预警频道 ' + wc + ' 个 · 当前日志 ' + activeLogs + ' 个 · 最近扫描 ' +
+        (S.chat.lastScan ? fmtClock(new Date(S.chat.lastScan)) : '—');
+    }
+    if (S.chat.needsPermission) {
+      return '已记住上次的文件夹 <b>' + esc(S.chat.name || 'Chatlogs') + '</b>，点击「恢复上次连接」重新授权读取。';
+    }
+    return '选择 EVE 的 <b>Chatlogs</b> 文件夹（…\\Documents\\EVE\\logs\\Chatlogs）。纯本地解析，不上传；首次授权后浏览器会自动记住。';
+  }
+
+  async function connectChatlogs() {
+    if (!window.showDirectoryPicker) {
+      flashMsg('caChatMsg', '当前浏览器不支持本地文件夹授权，请使用 Chrome / Edge 桌面版。', 'err', 5200);
+      return;
+    }
+    try {
+      var h = await window.showDirectoryPicker({ id: 'catseye-chatlogs', mode: 'read' });
+      await idbSet('chatlogs', h).catch(function () {});
+      attachNewHandle(h, true);
+      flashMsg('caChatMsg', '已连接 Chatlogs · 正在读取最近日志', 'ok', 2600);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      flashMsg('caChatMsg', '连接文件夹失败：' + ((e && e.message) || e), 'err', 5200);
+    }
+  }
+
+  function attachNewHandle(h, picked) {
+    var name = (h && h.name) || 'Chatlogs';
+    var changedFolder = picked && S.folderName && S.folderName !== name;
+    if (changedFolder) {
+      S.watchChannels = [];
+      S.pending.clear();
+      S.activeIntel.clear();
+      S.leaveRings.clear();
+      S.feed.length = 0;
+      S.lastIntelSys = null;
+    }
+    S.folderName = name;
+    S.chat.handle = h;
+    S.chat.name = name;
+    S.chat.connected = true;
+    S.chat.needsPermission = false;
+    S.chat.error = '';
+    S.chat.offsets.clear();
+    S.chat.encodings.clear();
+    S.chat.files.clear();
+    S.chat.channelMap.clear();
+    S.chat.uiChannels = [];
+    S.chat.lastListTs = 0;
+    savePrefs();
+    startChatPolling();
+    scheduleUI();
+  }
+
+  async function restoreChatPermission() {
+    if (!S.chat.handle) {
+      flashMsg('caChatMsg', '没有可恢复的文件夹授权', 'err');
+      return;
+    }
+    try {
+      var perm = await S.chat.handle.requestPermission({ mode: 'read' });
+      if (perm === 'granted') {
+        S.chat.connected = true;
+        S.chat.needsPermission = false;
+        S.chat.error = '';
+        S.folderName = S.chat.name || S.folderName;
+        savePrefs();
+        startChatPolling();
+        scheduleUI();
+      } else {
+        flashMsg('caChatMsg', '未获得读取权限', 'err');
+      }
+    } catch (e) {
+      flashMsg('caChatMsg', '授权失败：' + ((e && e.message) || e), 'err');
+    }
+  }
+
+  async function restoreChatFromDB() {
+    try {
+      var h = await idbGet('chatlogs');
+      if (!h) return;
+      S.chat.handle = h;
+      S.chat.name = h.name || 'Chatlogs';
+      var perm = 'prompt';
+      try { perm = await h.queryPermission({ mode: 'read' }); } catch (e) { perm = 'prompt'; }
+      if (perm === 'granted') {
+        S.folderName = S.chat.name || S.folderName;
+        S.chat.connected = true;
+        S.chat.needsPermission = false;
+        startChatPolling();
+      } else {
+        S.chat.needsPermission = true;
+      }
+      scheduleUI();
+    } catch (e) {}
+  }
+
+  function startChatPolling() {
+    clearInterval(S.chat.timer);
+    scanChatlogs();
+    S.chat.timer = setInterval(function () {
+      if (S.chat.connected && !document.hidden) scanChatlogs();
+    }, 2500);
+  }
+
+  function processChatLine(line, fileName) {
+    if (!line) return;
+    var t = line.trim();
+    if (!t) return;
+    ingestIntelLine(t, { source: 'chatlog', file: fileName, ctxKey: fileName });
+  }
+
+  async function readNewChatFile(info, now) {
+    var name = info.name;
+    var f;
+    try { f = await info.h.getFile(); } catch (e) { return; }
+    if (!S.chat.offsets.has(name)) {
+      if (now - f.lastModified > 12 * 60 * 1000) return;
+      var utf16 = false;
+      try {
+        var head = new Uint8Array(await f.slice(0, Math.min(512, f.size)).arrayBuffer());
+        utf16 = detectUtf16(head);
+      } catch (e) {}
+      S.chat.encodings.set(name, utf16);
+      if (f.size === 0) return;
+      var start = Math.max(0, f.size - 49152);
+      if (utf16 && (start % 2)) start--;
+      var buf;
+      try { buf = await f.slice(start).arrayBuffer(); } catch (e) { return; }
+      S.chat.offsets.set(name, f.size);
+      var text = decodeChatBuffer(buf, utf16);
+      var lines = text.split(/\r?\n/);
+      if (start > 0 && lines.length) lines.shift();
+      for (var i = 0; i < lines.length; i++) processChatLine(lines[i], name);
+    } else {
+      var prev = S.chat.offsets.get(name);
+      if (f.size > prev) {
+        var chunk;
+        try { chunk = await f.slice(prev).arrayBuffer(); } catch (e) { return; }
+        S.chat.offsets.set(name, f.size);
+        var txt = decodeChatBuffer(chunk, S.chat.encodings.get(name));
+        var ls = txt.split(/\r?\n/);
+        for (var j = 0; j < ls.length; j++) processChatLine(ls[j], name);
+      } else if (f.size < prev) {
+        S.chat.offsets.set(name, f.size);
+      }
+    }
+  }
+
+  async function scanChatlogs() {
+    var ch = S.chat;
+    if (!ch.connected || !ch.handle || ch.scanning) return;
+    ch.scanning = true;
+    try {
+      var now = Date.now();
+      if (ch.lastListTs === 0 || now - ch.lastListTs > 12000) {
+        var found = [];
+        var channelMap = new Map();
+        for await (var h of ch.handle.values()) {
+          var name = h.name || '';
+          if (!/\.?txt$/i.test(name)) continue;
+          try {
+            var f = await h.getFile();
+            if (now - f.lastModified < 6 * 3600 * 1000) {
+              found.push({ name: name, h: h, lastModified: f.lastModified, size: f.size });
+              var cname = channelFromFileName(name);
+              var co = channelMap.get(cname);
+              if (!co) channelMap.set(cname, { count: 1, last: f.lastModified });
+              else { co.count++; if (f.lastModified > co.last) co.last = f.lastModified; }
+            }
+          } catch (e) {}
+        }
+        found.sort(function (a, b) { return b.lastModified - a.lastModified; });
+        ch.files = new Map(found.slice(0, 60).map(function (x) { return [x.name, x]; }));
+        ch.channelMap = new Map(Array.from(channelMap.entries()).sort(function (a, b) { return b[1].last - a[1].last; }));
+        ch.lastListTs = now;
+      } else {
+        var entries = Array.from(ch.files.entries());
+        for (var i = 0; i < entries.length; i++) {
+          var nm = entries[i][0], info = entries[i][1];
+          try {
+            var nf = await info.h.getFile();
+            info.size = nf.size;
+            info.lastModified = nf.lastModified;
+          } catch (e) {
+            ch.files.delete(nm);
+          }
+        }
+      }
+      var active = Array.from(ch.files.values())
+        .filter(function (x) { return channelWatched(x.name); })
+        .filter(function (x) { return now - x.lastModified < 15 * 60 * 1000 || ch.offsets.has(x.name); })
+        .slice(0, 24);
+      for (var a = 0; a < active.length; a++) await readNewChatFile(active[a], now);
+      ch.lastScan = Date.now();
+      ch.lastFile = active.length ? active[0].name : '';
+      ch.error = '';
+    } catch (e) {
+      ch.error = (e && e.message) || String(e);
+    } finally {
+      ch.scanning = false;
+      scheduleUI();
+    }
+  }
+
+  /* ============================================================
+   * 界面渲染
+   * ============================================================ */
+  function flashMsg(id, text, cls, ms) {
+    var el = $(id);
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'ca-msg' + (cls ? ' ' + cls : '');
+    clearTimeout(el._caTimer);
+    if (ms !== 0) {
+      el._caTimer = setTimeout(function () {
+        if (el.textContent === text) { el.textContent = ''; el.className = 'ca-msg'; }
+      }, ms || 4200);
+    }
+  }
+
+  function scheduleUI() {
+    if (S.uiDirty) return;
+    S.uiDirty = true;
+    setTimeout(function () {
+      S.uiDirty = false;
+      renderAll();
+    }, 60);
+  }
+
+  function updateChatStatusUI() {
+    var el = $('caStatus');
+    if (el) {
+      el.classList.toggle('on', !!S.chat.connected);
+      el.classList.toggle('err', !!S.chat.error);
+      el.innerHTML = chatStatusHTML();
+    }
+    var btn = $('caConnectBtn');
+    if (btn) btn.textContent = S.chat.connected ? '更换文件夹' : '接入本地 Chatlogs';
+    var rb = $('caRestoreBtn');
+    if (rb) rb.hidden = !S.chat.needsPermission;
+    var rs = $('caRescanBtn');
+    if (rs) rs.disabled = !S.chat.connected;
+  }
+
+  function renderSysChips() {
+    var box = $('caSysChips');
+    var rangeEl = $('caRange');
+    if (rangeEl) rangeEl.value = String(S.watchRange);
+    if (!box) return;
+    if (!S.watchSystems.length) {
+      box.innerHTML = '<div class="ca-empty">尚未设置预警星系。添加后，只有距这些星系 1–5 跳内的情报才会触发提醒。</div>';
+      return;
+    }
+    box.innerHTML = S.watchSystems.map(function (idx) {
+      var sy = sysInfo[idx];
+      if (!sy) return '';
+      return '<span class="ca-chip">' +
+        '<button type="button" class="ca-chip-go" data-ca-locate="' + esc(sy.name) + '" title="在地图上定位 ' + esc(sy.name) + '">' + esc(sy.name) + '</button>' +
+        '<button type="button" class="ca-chip-x" data-ca-rm="' + idx + '" aria-label="移除 ' + esc(sy.name) + '">×</button>' +
+        '</span>';
+    }).join('');
+  }
+
+  function renderChannels() {
+    var box = $('caChanList'), cnt = $('caChanCount'), note = $('caChanNote');
+    if (!box) return;
+    var list = [];
+    S.chat.channelMap.forEach(function (_, ch) { list.push(ch); });
+    S.watchChannels.forEach(function (ch) { if (list.indexOf(ch) < 0) list.push(ch); });
+    S.chat.uiChannels = list;
+    if (cnt) cnt.textContent = S.watchChannels.length ? '已选 ' + S.watchChannels.length + ' 个' : '未选择';
+    if (!list.length) {
+      box.innerHTML = '<div class="ca-empty">' + (S.chat.connected
+        ? '当前文件夹中没有最近 6 小时内的频道日志，请确认已选择 EVE 的 Chatlogs 文件夹。'
+        : '连接 Chatlogs 文件夹后会自动列出可用频道，可只选一个，也可多选。') + '</div>';
+    } else {
+      box.innerHTML = list.map(function (ch) {
+        var info = S.chat.channelMap.get(ch);
+        var on = S.watchChannels.indexOf(ch) >= 0;
+        var meta = info ? (info.count + ' 个日志') : (S.chat.connected ? '无近期日志' : '待连接');
+        return '<button type="button" class="ca-chan' + (on ? ' on' : '') + '" data-ca-ch="' + esc(ch) + '" title="' + esc(ch) + '">' +
+          '<span class="ca-chan-main"><i class="ck" aria-hidden="true"></i><span class="cn">' + esc(ch) + '</span></span>' +
+          '<em>' + esc(meta) + '</em></button>';
+      }).join('');
+    }
+    if (note) {
+      note.textContent = S.watchChannels.length
+        ? '仅解析所选频道的消息：' + S.watchChannels.join('、')
+        : (S.chat.connected ? '尚未选择预警频道：请点击上方频道（可单选或多选），未选择的频道不会被解析。' : '');
+    }
+  }
+
+  function renderActive() {
+    var box = $('caActive'), cnt = $('caActiveCnt');
+    if (!box) return;
+    var arr = Array.from(S.activeIntel.values()).sort(function (a, b) {
+      if (a.inRange !== b.inRange) return a.inRange ? -1 : 1;
+      if (a.inRange && b.inRange && a.dist !== b.dist) return a.dist - b.dist;
+      return b.ts - a.ts;
+    });
+    if (cnt) cnt.textContent = arr.length ? arr.length + ' 个目标' : '';
+    if (!arr.length) {
+      box.innerHTML = '<div class="ca-empty">暂无预警范围内的目标。' + (S.watchSystems.length ? '' : ' 请先添加预警星系。') + '</div>';
+      return;
+    }
+    box.innerHTML = arr.map(function (e) {
+      var cls = e.nv ? 'warn' : 'danger';
+      var chName = channelFromFileName(e.file || '') || '本地日志';
+      return '<div class="ca-target ' + cls + '">' +
+        '<div class="ca-target-top">' +
+          '<button type="button" class="ca-sysbtn" data-ca-locate="' + esc(e.sysName) + '" title="在地图上定位">' + esc(e.sysName) + '</button>' +
+          '<span class="ca-badge' + (e.inRange ? '' : ' out') + '">' + esc(rangeBadgeText(e)) + '</span>' +
+          (e.count ? '<span class="ca-cnt">' + esc(e.count) + ' 人</span>' : '') +
+          (e.nv ? '<span class="ca-nv">未探明</span>' : '') +
+        '</div>' +
+        '<div class="ca-target-sub">' + esc(e.pilot || '—') + (e.ship && e.ship !== '未探明' ? ' · ' + esc(e.ship) : '') + '</div>' +
+        '<div class="ca-target-meta">' + esc(fmtClock(new Date(e.ts))) + ' · ' + esc(chName) + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderFeed() {
+    var box = $('caFeed'), cnt = $('caFeedCnt');
+    if (!box) return;
+    if (cnt) cnt.textContent = S.feed.length ? S.feed.length + ' 条' : '';
+    if (!S.feed.length) {
+      box.innerHTML = '<div class="ca-empty">暂无播报记录。</div>';
+      return;
+    }
+    box.innerHTML = S.feed.slice(0, 50).map(function (e) {
+      var isLeave = e.type === 'clr';
+      var kind = isLeave ? 'leave' : (e.nv ? 'warn' : 'danger');
+      var label = isLeave ? '离开' : (e.nv ? '未探明' : '敌对');
+      var body = isLeave
+        ? ((e.pilot ? e.pilot + ' · ' : '') + '离开')
+        : (e.pilot + (e.ship ? ' · ' + e.ship : '') + (e.count ? ' · ' + e.count + '人' : ''));
+      return '<div class="ca-feed-item ' + kind + '">' +
+        '<span class="ca-feed-time">' + esc(fmtClock(new Date(e.ts))) + '</span>' +
+        '<button type="button" class="ca-linkbtn" data-ca-locate="' + esc(e.sysName) + '">' + esc(e.sysName) + '</button>' +
+        '<span class="ca-feed-tag">' + esc(label) + '</span>' +
+        '<span class="ca-feed-body">' + esc(body) + '</span>' +
+      '</div>';
+    }).join('');
+  }
+
+  function updateSummary() {
+    var n = 0;
+    S.activeIntel.forEach(function (e) { if (e.inRange) n++; });
+    var el = $('caCardSum');
+    if (el) {
+      var txt = '未连接';
+      if (S.chat.error) txt = '读取异常';
+      else if (S.chat.connected) {
+        if (!S.watchChannels.length) txt = '待选频道';
+        else txt = n ? (n + ' 个预警 · ' + S.watchChannels.length + ' 频道') : ('监控 ' + S.watchChannels.length + ' 频道');
+      } else if (S.chat.needsPermission) txt = '待授权';
+      el.textContent = txt;
+      el.classList.toggle('ca-alarm', n > 0);
+    }
+    var nb = document.querySelector('#sideNav .sn[data-card="chatalert"]');
+    if (nb) nb.title = '频道预警' + (n ? ' · ' + n + ' 个目标' : '');
+  }
+
+  function renderAll() {
+    updateChatStatusUI();
+    renderSysChips();
+    renderChannels();
+    renderActive();
+    renderFeed();
+    updateSummary();
+  }
+
+  function syncSettingsUI() {
+    var s = S.settings;
+    if ($('caSound')) $('caSound').checked = !!s.sound;
+    if ($('caNotify')) $('caNotify').checked = !!s.notify;
+    if ($('caFollow')) $('caFollow').checked = !!s.autoFollow;
+    if ($('caRedSec')) $('caRedSec').value = String(s.redSec);
+    if ($('caYelSec')) $('caYelSec').value = String(s.yellowSec);
+    if ($('caRedVal')) $('caRedVal').textContent = s.redSec + ' 秒';
+    if ($('caYelVal')) $('caYelVal').textContent = s.yellowSec + ' 秒';
+  }
+
+  function addWatchSystems(raw) {
+    var msg = $('caSysMsg');
+    var parts = String(raw || '').split(/[\s,，;；]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!parts.length) {
+      if (msg) { msg.className = 'ca-msg err'; msg.textContent = '请输入星系名称，例如 39P-1J'; }
+      return;
+    }
+    var added = [], bad = [], dup = [];
+    parts.forEach(function (p) {
+      var idx = resolveSys(p);
+      if (idx < 0) { bad.push(p); return; }
+      if (S.watchSystems.indexOf(idx) >= 0) { dup.push(sysInfo[idx].name); return; }
+      S.watchSystems.push(idx);
+      added.push(sysInfo[idx].name);
+    });
+    var inp = $('caSysIn');
+    if (inp) inp.value = '';
+    if (added.length) {
+      savePrefs();
+      recomputeIntelRanges();
+    }
+    if (msg) {
+      if (bad.length) {
+        msg.className = 'ca-msg err';
+        msg.textContent = '无法识别星系：' + bad.join('、') + (added.length ? '（已添加 ' + added.join('、') + '）' : '');
+      } else if (added.length) {
+        msg.className = 'ca-msg ok';
+        msg.textContent = '已添加预警星系：' + added.join('、');
+      } else if (dup.length) {
+        msg.className = 'ca-msg';
+        msg.textContent = '已在预警列表中：' + dup.join('、');
+      } else {
+        msg.className = 'ca-msg';
+        msg.textContent = '';
+      }
+    }
+    renderSysChips();
+    updateSummary();
+  }
+
+  /* ============================================================
+   * 右键菜单：设为 / 取消预警星系
+   * ============================================================ */
+  var ctxToastTimer = null;
+  function showCtxToast(text) {
+    var el = $('caToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'caToast';
+      el.className = 'ca-toast';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(ctxToastTimer);
+    ctxToastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  function toggleWatchSystemByIndex(idx) {
+    if (idx == null || idx < 0 || !sysInfo[idx]) return false;
+    var pos = S.watchSystems.indexOf(idx);
+    var added = pos < 0;
+    if (added) S.watchSystems.push(idx);
+    else S.watchSystems.splice(pos, 1);
+    savePrefs();
+    recomputeIntelRanges();
+    renderSysChips();
+    updateSummary();
+    syncCtxWatchButton();
+    var msg = (added ? '已设为预警星系：' : '已取消预警星系：') + sysInfo[idx].name;
+    flashMsg('caSysMsg', msg, added ? 'ok' : '', 3200);
+    showCtxToast(msg);
+    return true;
+  }
+
+  function syncCtxWatchButton() {
+    var btn = $('ctxChatAlert');
+    if (!btn) return;
+    var ctx = window.WCMapCtx;
+    var idx = ctx ? ctx.sys : -1;
+    if (typeof idx !== 'number' || idx < 0 || idx >= sysInfo.length) {
+      if (!btn.hidden) btn.hidden = true;
+      return;
+    }
+    var sy = sysInfo[idx];
+    var watched = S.watchSystems.indexOf(idx) >= 0;
+    var label = watched ? '取消预警星系' : '设为预警星系';
+    if (btn.hidden) btn.hidden = false;
+    if (btn.textContent !== label) btn.textContent = label;
+    var cls = watched ? 'ca-ctx-watched' : '';
+    if (btn.className !== cls) btn.className = cls;
+    var title = (watched ? '点击取消预警星系：' : '点击设为预警星系：') + sy.name;
+    if (btn.title !== title) btn.title = title;
+  }
+
+  function setupCtxMenu() {
+    var btn = $('ctxChatAlert');
+    if (!btn) {
+      var sysBox = $('ctxSys');
+      if (!sysBox) return;
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'ctxChatAlert';
+      btn.setAttribute('role', 'menuitem');
+      btn.setAttribute('data-ctx', 'chatalert');
+      btn.textContent = '设为预警星系';
+      var rangeBtn = $('ctxRange');
+      if (rangeBtn && rangeBtn.parentNode === sysBox) sysBox.insertBefore(btn, rangeBtn.nextSibling);
+      else sysBox.appendChild(btn);
+    }
+    if (!btn.dataset.caBound) {
+      btn.dataset.caBound = '1';
+      btn.addEventListener('click', function () {
+        var idx = window.WCMapCtx ? window.WCMapCtx.sys : -1;
+        if (typeof idx === 'number' && idx >= 0) toggleWatchSystemByIndex(idx);
+      });
+    }
+    if (window.MutationObserver && !setupCtxMenu._obs) {
+      var ctxEl = $('ctx');
+      if (ctxEl) {
+        setupCtxMenu._obs = new MutationObserver(function () { syncCtxWatchButton(); });
+        setupCtxMenu._obs.observe(ctxEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+      }
+    }
+    syncCtxWatchButton();
+  }
+
+  /* ============================================================
+   * 设置模块：把提醒设置挂载到 CatsEye 的「设置」卡片内
+   * ============================================================ */
+  var reminderEl = null;
+  var reminderObserver = null;
+  function mountReminderSettings() {
+    var lp = $('lookPop');
+    if (!reminderEl) reminderEl = $('caReminderSec');
+    if (!lp || !reminderEl) return;
+    if (reminderEl.parentNode !== lp) lp.appendChild(reminderEl);
+    if (window.MutationObserver && !reminderObserver) {
+      reminderObserver = new MutationObserver(function () {
+        if (!reminderEl) return;
+        var host = $('lookPop');
+        if (host && reminderEl.parentNode !== host) host.appendChild(reminderEl);
+      });
+      reminderObserver.observe(lp, { childList: true });
+    }
+  }
+
+  function showSysSuggest() {
+    var inp = $('caSysIn'), box = $('caSysSug');
+    if (!inp || !box) return;
+    var q = inp.value.trim().toLowerCase();
+    if (!q) { box.hidden = true; box.innerHTML = ''; return; }
+    var starts = [], contains = [];
+    for (var i = 0; i < SYS_OPTS.length; i++) {
+      var o = SYS_OPTS[i];
+      var en = o.name.toLowerCase();
+      var zh = o.zh ? o.zh.toLowerCase() : '';
+      if (en.indexOf(q) === 0 || (zh && zh.indexOf(q) === 0)) {
+        starts.push(o);
+        if (starts.length >= 8) break;
+      } else if (contains.length < 8 && (en.indexOf(q) >= 0 || (zh && zh.indexOf(q) >= 0))) {
+        contains.push(o);
+      }
+    }
+    var matches = starts.concat(contains).slice(0, 8);
+    if (!matches.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.innerHTML = matches.map(function (o) {
+      return '<button type="button" class="ca-sug-item" data-ca-sug="' + esc(o.name) + '">' +
+        '<span>' + esc(o.name) + '</span>' + (o.zh && o.zh !== o.name ? '<em>' + esc(o.zh) + '</em>' : '') + '</button>';
+    }).join('');
+    box.hidden = false;
+  }
+
+  function locateSystem(name) {
+    if (!name) return;
+    var q = document.getElementById('q');
+    if (!q) return;
+    q.value = name;
+    q.dispatchEvent(new Event('input', { bubbles: true }));
+    setTimeout(function () {
+      var ul = document.getElementById('suggest');
+      var opt = ul && !ul.hidden && ul.querySelector('li[role="option"], li');
+      if (opt) opt.click();
+      else {
+        q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+      }
+    }, 120);
+  }
+
+  /* ============================================================
+   * 交互绑定
+   * ============================================================ */
+  function openAlertCard() {
+    var card = $('chatAlertCard'), side = $('side');
+    if (!card || !side) return;
+    var desktop = !window.matchMedia || window.matchMedia('(min-width: 861px)').matches;
+    if (!desktop) {
+      if (side.classList.contains('collapsed')) {
+        var st = $('sheetToggle');
+        if (st) st.click();
+      }
+      card.open = true;
+      setTimeout(function () {
+        try { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {}
+      }, 90);
+      return;
+    }
+    var navH = $('sideTools') ? $('sideTools').offsetHeight : 0;
+    var sideRect = side.getBoundingClientRect();
+    var cr = card.getBoundingClientRect();
+    if (card.open && cr.top >= sideRect.top + navH && cr.bottom <= sideRect.bottom) {
+      card.open = false;
+      return;
+    }
+    card.open = true;
+    setTimeout(function () {
+      var top = $('sideTools') ? $('sideTools').offsetHeight : 0;
+      var delta = card.getBoundingClientRect().top - side.getBoundingClientRect().top - top - 4;
+      try { side.scrollTo({ top: side.scrollTop + delta, behavior: 'smooth' }); }
+      catch (e) { side.scrollTop = side.scrollTop + delta; }
+    }, 30);
+  }
+  function ensureNavButton() {
+    var nav = $('sideNav');
+    if (!nav || nav.querySelector('[data-card="chatalert"]')) return;
+    var grid = nav.querySelector('.sn-grid');
+    if (!grid) return;
+    var groups = grid.querySelectorAll('.sn-group');
+    var host = groups[groups.length - 1] || grid;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sn';
+    btn.dataset.card = 'chatalert';
+    btn.title = '频道预警';
+    btn.textContent = '预警';
+    btn.addEventListener('click', function (ev) {
+      var desktop = !window.matchMedia || window.matchMedia('(min-width: 861px)').matches;
+      if (desktop) return; // 桌面端交给 CatsEye 自带的侧栏标签切换逻辑
+      ev.preventDefault();
+      ev.stopPropagation();
+      openAlertCard();
+    });
+    host.appendChild(btn);
+  }
+  function watchNav() {
+    ensureNavButton();
+    var nav = $('sideNav');
+    if (nav && window.MutationObserver) {
+      var mo = new MutationObserver(function () { ensureNavButton(); });
+      mo.observe(nav, { childList: true });
+    }
+  }
+
+  function onNotifyChange(checked) {
+    if (!checked) {
+      S.settings.notify = false;
+      savePrefs();
+      return;
+    }
+    if (!('Notification' in window)) {
+      S.settings.notify = false;
+      savePrefs();
+      syncSettingsUI();
+      flashMsg('caSetMsg', '当前环境不支持浏览器通知', 'err');
+      return;
+    }
+    Notification.requestPermission().then(function (p) {
+      if (p === 'granted') {
+        S.settings.notify = true;
+        savePrefs();
+        flashMsg('caSetMsg', '已开启浏览器通知', 'ok', 2400);
+      } else {
+        S.settings.notify = false;
+        savePrefs();
+        syncSettingsUI();
+        flashMsg('caSetMsg', '未获得通知权限', 'err');
+      }
+    }, function () {
+      S.settings.notify = false;
+      savePrefs();
+      syncSettingsUI();
+      flashMsg('caSetMsg', '通知授权失败', 'err');
+    });
+  }
+
+  function bindUI() {
+    var card = $('chatAlertCard');
+    if (card) {
+      card.open = !!S.cardOpen;
+      card.addEventListener('toggle', function () {
+        S.cardOpen = card.open;
+        savePrefs();
+      });
+    }
+    var connectBtn = $('caConnectBtn');
+    if (connectBtn) connectBtn.addEventListener('click', connectChatlogs);
+    var restoreBtn = $('caRestoreBtn');
+    if (restoreBtn) restoreBtn.addEventListener('click', restoreChatPermission);
+    var rescanBtn = $('caRescanBtn');
+    if (rescanBtn) {
+      rescanBtn.addEventListener('click', function () {
+        if (!S.chat.connected) return;
+        S.chat.lastListTs = 0;
+        requestScan();
+      });
+    }
+    var sysIn = $('caSysIn');
+    if (sysIn) {
+      sysIn.addEventListener('input', function () {
+        var m = $('caSysMsg');
+        if (m) { m.textContent = ''; m.className = 'ca-msg'; }
+        showSysSuggest();
+      });
+      sysIn.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          var sug = $('caSysSug');
+          if (sug && !sug.hidden && sug.querySelector('.ca-sug-item')) sug.querySelector('.ca-sug-item').click();
+          else addWatchSystems(sysIn.value);
+          if (sug) { sug.hidden = true; sug.innerHTML = ''; }
+        } else if (ev.key === 'Escape') {
+          var s = $('caSysSug');
+          if (s) { s.hidden = true; s.innerHTML = ''; }
+        }
+      });
+      sysIn.addEventListener('focus', function () { if (sysIn.value.trim()) showSysSuggest(); });
+    }
+    var sysSug = $('caSysSug');
+    if (sysSug) {
+      sysSug.addEventListener('click', function (ev) {
+        var item = ev.target.closest ? ev.target.closest('[data-ca-sug]') : null;
+        if (!item) return;
+        addWatchSystems(item.getAttribute('data-ca-sug'));
+        sysSug.hidden = true;
+        sysSug.innerHTML = '';
+        var inp = $('caSysIn');
+        if (inp) inp.focus();
+      });
+    }
+    document.addEventListener('click', function (ev) {
+      var wrap = ev.target.closest ? ev.target.closest('.ca-sys-inwrap') : null;
+      if (!wrap) {
+        var box = $('caSysSug');
+        if (box) { box.hidden = true; box.innerHTML = ''; }
+      }
+    });
+    var addBtn = $('caAddSys');
+    if (addBtn) {
+      addBtn.addEventListener('click', function () {
+        var inp = $('caSysIn');
+        addWatchSystems(inp ? inp.value : '');
+        var box = $('caSysSug');
+        if (box) { box.hidden = true; box.innerHTML = ''; }
+      });
+    }
+    var rangeSel = $('caRange');
+    if (rangeSel) {
+      rangeSel.addEventListener('change', function () {
+        S.watchRange = clamp(parseInt(rangeSel.value, 10) || 1, 1, 5);
+        savePrefs();
+        recomputeIntelRanges();
+        renderSysChips();
+        updateSummary();
+      });
+    }
+    var sysChips = $('caSysChips');
+    if (sysChips) {
+      sysChips.addEventListener('click', function (ev) {
+        var rm = ev.target.closest ? ev.target.closest('[data-ca-rm]') : null;
+        if (!rm) return;
+        var idx = parseInt(rm.getAttribute('data-ca-rm'), 10);
+        var at = S.watchSystems.indexOf(idx);
+        if (at >= 0) S.watchSystems.splice(at, 1);
+        savePrefs();
+        recomputeIntelRanges();
+        renderSysChips();
+        updateSummary();
+        var m = $('caSysMsg');
+        if (m) { m.textContent = ''; m.className = 'ca-msg'; }
+      });
+    }
+    var chanList = $('caChanList');
+    if (chanList) {
+      chanList.addEventListener('click', function (ev) {
+        var btn = ev.target.closest ? ev.target.closest('[data-ca-ch]') : null;
+        if (!btn) return;
+        toggleWatchChannel(btn.getAttribute('data-ca-ch'));
+      });
+    }
+    var chanAll = $('caChanAll');
+    if (chanAll) chanAll.addEventListener('click', function () { setAllWatchChannels(true); });
+    var chanNone = $('caChanNone');
+    if (chanNone) chanNone.addEventListener('click', function () { setAllWatchChannels(false); });
+
+    var soundEl = $('caSound');
+    if (soundEl) {
+      soundEl.addEventListener('change', function () {
+        S.settings.sound = !!soundEl.checked;
+        savePrefs();
+        if (S.settings.sound) ensureAudio();
+      });
+    }
+    var notifyEl = $('caNotify');
+    if (notifyEl) notifyEl.addEventListener('change', function () { onNotifyChange(!!notifyEl.checked); });
+    var followEl = $('caFollow');
+    if (followEl) {
+      followEl.addEventListener('change', function () {
+        S.settings.autoFollow = !!followEl.checked;
+        savePrefs();
+      });
+    }
+    var redEl = $('caRedSec');
+    if (redEl) {
+      redEl.addEventListener('input', function () {
+        S.settings.redSec = clamp(parseInt(redEl.value, 10) || 60, 30, 300);
+        if ($('caRedVal')) $('caRedVal').textContent = S.settings.redSec + ' 秒';
+        savePrefs();
+      });
+    }
+    var yelEl = $('caYelSec');
+    if (yelEl) {
+      yelEl.addEventListener('input', function () {
+        S.settings.yellowSec = clamp(parseInt(yelEl.value, 10) || 60, 30, 300);
+        if ($('caYelVal')) $('caYelVal').textContent = S.settings.yellowSec + ' 秒';
+        savePrefs();
+      });
+    }
+    var bClose = $('caBannerClose');
+    if (bClose) bClose.addEventListener('click', hideBanner);
+    var bLoc = $('caBannerLocate');
+    if (bLoc) {
+      bLoc.addEventListener('click', function () {
+        if (S.bannerSys) locateSystem(S.bannerSys);
+      });
+    }
+    document.addEventListener('click', function (ev) {
+      var loc = ev.target.closest ? ev.target.closest('[data-ca-locate]') : null;
+      if (!loc) return;
+      ev.preventDefault();
+      locateSystem(loc.getAttribute('data-ca-locate'));
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) requestScan();
+    });
+    function unlockAudio() { ensureAudio(); }
+    document.addEventListener('pointerdown', unlockAudio, true);
+    document.addEventListener('keydown', unlockAudio, true);
+  }
+
+  /* ============================================================
+   * 初始化 / 调试接口
+   * ============================================================ */
+  var inited = false;
+  function init() {
+    if (inited) return;
+    inited = true;
+    if (!$('chatAlertCard')) return;
+    loadShipSet();
+    if (S.settings.notify && (!('Notification' in window) || Notification.permission !== 'granted')) {
+      S.settings.notify = false;
+      savePrefs();
+    }
+    bindUI();
+    syncSettingsUI();
+    renderAll();
+    watchNav();
+    setupCtxMenu();
+    mountReminderSettings();
+    if (S.watchSystems.length) wakeRings();
+    restoreChatFromDB();
+  }
+
+  window.WCChatAlert = {
+    parseIntelPayload: parseIntelPayload,
+    splitIntelLine: splitIntelLine,
+    ingestIntelLine: ingestIntelLine,
+    ingestIntelMessage: ingestIntelMessage,
+    channelFromFileName: channelFromFileName,
+    resolveSys: resolveSys,
+    locateSystem: locateSystem,
+    addWatchSystems: addWatchSystems,
+    toggleWatchSystem: toggleWatchSystemByIndex,
+    _debug: {
+      S: S,
+      sysInfo: sysInfo,
+      scanChatlogs: scanChatlogs,
+      attachNewHandle: attachNewHandle,
+      startChatPolling: startChatPolling,
+      toggleWatchChannel: toggleWatchChannel,
+      setAllWatchChannels: setAllWatchChannels,
+      recomputeIntelRanges: recomputeIntelRanges,
+      renderAll: renderAll,
+      triggerAlert: triggerAlert,
+      hideBanner: hideBanner,
+      savePrefs: savePrefs
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 0); });
+  } else {
+    setTimeout(init, 0);
+  }
+})();

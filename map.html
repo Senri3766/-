@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN" data-start>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noai, noimageai">
+<meta name="theme-color" content="#050805">
+<title>EVE Online 地图 · 堵门与路线规划 | EVE地图</title>
+<meta name="description" content="EVE Online 中文离线地图：星系安全等级、主权与联盟群、实时击杀、虫洞表与虫洞链、跳跃与路线规划。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='6' fill='%2305100a' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%232bff8a'/%3E%3C/svg%3E">
+<script>window.WC_HASH = {"app/activity.css":"43360d82ce","app/activity.js":"e159c26852","app/alert-delivery.js":"6072b1885a","app/chain.js":"c814ec9ffa","app/coal.js":"03e65d1314","app/compact.js":"ae588b7737","app/fatigue.js":"71b8ad4804","app/gate-risk.js":"aca0d13b37","app/i18n-zh.js":"401a48a42d","app/intel-alerts.js":"0bc0e9538d","app/killfeed.js":"6d1647870b","app/live-intel.js":"85dc06e8b6","app/live.js":"e0cbbb48af","app/livewar.js":"1217320411","app/map-layers.js":"82a6ed9519","app/map-settings.js":"d9b4a7cee3","app/map.css":"a85e32d8fe","app/map.js":"91a66da40e","app/net.js":"cfff17d81f","app/nexum.js":"96fcad476e","app/page-text.js":"72dd131a6d","app/pilot-watch.js":"89a5eb1763","app/pipboy.css":"369fc024c5","app/pipboy.js":"2dbb915b39","app/refresh-schedule.js":"6639afd207","app/risk-trend.js":"5daef0d179","app/route-layers.js":"59703eea6f","app/route-view.js":"a8ffa05f5b","app/route.js":"7c030422b3","app/theme.js":"c3773d5eba","app/util.js":"47766b13cb","app/viewport.js":"9300426a6a","app/whref.js":"44c41452e9","data/activity-year.json":"b14e13679b","data/activity.json":"40eea5396f","data/gates.js":"08937eb30f","data/map.js":"abcc42cc4b","data/map_live.js":"c97ef39873","data/ships.js":"96d976765f","data/sysinfo.js":"b038a47d89","data/wh.js":"8c83c8a5fc","data/whsites.js":"a7c471291a"};</script>
+<link rel="stylesheet" href="app/map.css?v=a85e32d8fe">
+<link rel="stylesheet" href="app/pipboy.css?v=369fc024c5">
+<script src="app/theme.js?v=c3773d5eba"></script>
+<script src="app/pipboy.js?v=2dbb915b39"></script>
+</head>
+<body>
+<!-- body -->
+<div class="app act-on" id="app"><!-- act-on: keeps the place of #actLine free from the first paint; map.js takes it away when the line is off -->
+  <h1 class="sr">EVE Online 中文离线地图：星系、路线、虫洞与实时击杀</h1>
+  <header class="bar">
+    <button type="button" id="mapMenu" aria-expanded="true" aria-controls="views mapTools mapSettings"><span aria-hidden="true">☰</span> <span data-t="phone.menu">Menu</span></button>
+    <div class="brand">
+      <svg class="pb-emblem" width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="12.3" stroke="currentColor" stroke-width="4.2" stroke-dasharray="4.6 2.4"/>
+        <circle cx="18" cy="18" r="9.2" stroke="currentColor" stroke-width="1.3"/>
+        <ellipse cx="18" cy="18" rx="10.6" ry="3.6" stroke="currentColor" stroke-width="1.1" transform="rotate(-28 18 18)" opacity=".75"/>
+        <ellipse cx="18" cy="18" rx="10.6" ry="3.6" stroke="currentColor" stroke-width="1.1" transform="rotate(28 18 18)" opacity=".75"/>
+        <circle cx="18" cy="18" r="2.4" fill="currentColor"/>
+      </svg>
+      <span class="brand-text">
+        <span class="brand-kicker">VAULT-TEC · ROBCO TERMLINK</span>
+        <span class="brand-name" data-t="brand">EVE地图</span>
+      </span>
+      <span class="brand-model">PIP-BOY 3000 MK IV</span>
+      <span class="brand-sub" id="brandSub"></span>
+    </div>
+    <div class="views" id="views" role="tablist" hidden></div>
+    <div class="map-sw" id="mapSw" role="group" data-ta="sw.label" hidden>
+      <button type="button" data-sub="map" aria-pressed="true" data-t="sw.map">Full map</button>
+      <button type="button" data-sub="chain" aria-pressed="false" data-t="view.chain">Chain</button>
+      <button type="button" data-sub="wh" aria-pressed="false" data-t="sw.wh">Wormhole tables</button>
+    </div>
+    <div class="search">
+      <label class="sr" for="q" data-t="searchPh">Find a solar system</label>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" data-tp="searchPh" placeholder="Find a solar system">
+      <kbd class="key-hint" aria-hidden="true">/</kbd>
+      <ul class="suggest" id="suggest" role="listbox" hidden></ul>
+    </div>
+    <div class="controls" id="mapTools">
+      <div class="modes" role="radiogroup" aria-label="Map colours">
+        <button type="button" class="mode" data-mode="sec" role="radio" data-t="mode.sec">Security</button>
+        <button type="button" class="mode" data-mode="sov" role="radio" data-t="mode.sov">Sovereignty</button>
+        <button type="button" class="mode" data-mode="coal" role="radio" data-t="mode.coal">Coalitions</button>
+        <button type="button" class="mode" data-mode="k7" role="radio" data-t="mode.k7">7d kills</button>
+        <button type="button" class="mode" data-mode="k90" role="radio" data-t="mode.k90">90d kills</button>
+        <button type="button" class="mode" data-mode="h" role="radio" data-t="mode.h">Last hour</button>
+      </div>
+      <select id="hourSel" class="hour-sel" aria-label="Last hour" hidden>
+        <option value="ship" data-t="hour.ship">Ship kills</option>
+        <option value="npc" data-t="hour.npc">NPC kills (ratting)</option>
+        <option value="jump" data-t="hour.jump">Jumps (traffic)</option>
+        <option value="crab" data-t="hour.crab">CRAB beacons (7 days)</option>
+      </select>
+      <div class="layers" role="group" aria-label="Overlays">
+        <button type="button" class="layer" data-layer="gatecamp" aria-pressed="true"><span class="dot gatecamp"></span><span data-t="layer.gatecamp">Gate camps</span><span class="layer-n" id="gcCount" hidden></span></button>
+        <button type="button" class="layer" data-layer="kills" aria-pressed="true"><span class="dot kills"></span><span data-t="layer.kills">Live kills</span><span class="layer-n" id="warCount" hidden></span></button>
+        <button type="button" class="layer" data-layer="thera" aria-pressed="true"><span class="dot thera"></span><span data-t="layer.thera">Thera</span></button>
+        <button type="button" class="layer" data-layer="turnur" aria-pressed="true"><span class="dot turnur"></span><span data-t="layer.turnur">Turnur</span></button>
+        <button type="button" class="layer" data-layer="chain" id="chainLayer" aria-pressed="true" hidden><span class="dot chain"></span><span data-t="layer.chain">Chain</span></button>
+        <button type="button" class="layer" data-layer="poch" aria-pressed="false"><span class="dot poch"></span><span data-t="layer.poch">Pochven exits</span></button>
+        <button type="button" class="layer" data-layer="assets" id="asLayer" aria-pressed="false" hidden><span class="dot assets"></span><span data-t="layer.assets">My assets</span><span class="layer-n" id="asCount" hidden></span></button>
+      </div>
+    </div>
+    <div class="top-meta" aria-hidden="true"><span class="tm-sq"></span>LOCAL MAP WATCH</div>
+    <div class="bar-end" id="mapSettings">
+      <div class="dl-box" id="dlBox" hidden>
+        <button type="button" class="dl-win" id="dlWin" data-tt="dl.app" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 2v8m0 0-3-3m3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="dl.app">Desktop app</span></button>
+        <div class="dl-menu" id="dlMenu" role="menu" hidden>
+          <button type="button" role="menuitem" id="dlPwa" hidden><b data-t="dl.pwa">Install as an app</b><span id="dlPwaText" data-t="dl.pwaP"></span></button>
+          <a role="menuitem" data-os="win" href="#" target="_blank" rel="noopener"><b data-t="dl.osWin">Windows</b><span data-t="dl.title"></span></a>
+          <a role="menuitem" data-os="mac" href="#" target="_blank" rel="noopener"><b data-t="dl.osMac">macOS</b><span data-t="dl.titleMac"></span></a>
+          <a role="menuitem" data-os="linux" href="#" target="_blank" rel="noopener"><b data-t="dl.osLinux">Linux</b><span data-t="dl.titleLinux"></span></a>
+        </div>
+      </div>
+      <div class="fresh-box"><button type="button" class="fresh" id="fresh" aria-haspopup="dialog" hidden></button>
+        <div class="fresh-pop" id="freshPop" role="dialog" hidden></div></div>
+      <div class="refresh" id="refreshBox" hidden>
+        <button type="button" id="refresh" data-ta="refresh"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.4 8.6A5.5 5.5 0 1 1 11.9 4"/><path d="M12.4 1.6v2.9H9.5"/></svg></button>
+        <span class="refresh-status" id="refreshStatus"></span>
+      </div>
+      <select id="lang" hidden aria-hidden="true">
+        <option value="ko">한국어</option>
+        <option value="en">English</option>
+        <option value="ru">Русский</option>
+        <option value="ja">日本語</option>
+        <option value="de">Deutsch</option>
+        <option value="es">Español</option>
+        <option value="fr">Français</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="act-line ax" id="actLine" hidden></div>
+
+  <main class="stage" id="stage">
+    <canvas id="map" aria-label="New Eden"></canvas>
+    <button type="button" id="lpOpen" class="lpan-open" data-tt="lp.show" hidden><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2.5h12v11H2zM6 2.5v11M9 6l2 2-2 2"/></svg><span data-t="lp.btn">Filters</span></button>
+    <div class="zoom">
+      <button type="button" id="zin" data-ta="zin" aria-label="Zoom in">+</button>
+      <button type="button" id="zout" data-ta="zout" aria-label="Zoom out">−</button>
+      <button type="button" id="zfit" data-t="zfit">All</button>
+      <button type="button" id="zjita" data-ta="zjita" aria-label="Center on Jita">Jita</button>
+      <button type="button" id="zme" class="zme" aria-pressed="false" aria-label="Move the map with my location" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="4.2"/><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none"/><path d="M8 1v2.2M8 12.8V15M1 8h2.2M12.8 8H15"/></svg><span class="zme-l" data-t="zme.lbl">Me</span></button>
+      <button type="button" id="zclear" class="zc" data-t="zclear" hidden>Clear route</button>
+      </div>
+    <button type="button" class="tools-open" id="toolsOpen" hidden><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2.5h12v11H2zM10 2.5v11M7 6 5 8l2 2"/></svg><span data-t="tools.open">Tools</span></button>
+    <section class="live-pop" id="livePop" role="dialog" hidden></section>
+    <div class="ctx" id="ctx" role="menu" hidden>
+      <div id="ctxSys">
+      <div class="ctx-title" id="ctxTitle"></div>
+      <button type="button" role="menuitem" data-ctx="start"><span class="end-tag start" data-t="tag.start">Start</span><span data-t="ctx.start">Set as start</span></button>
+      <button type="button" role="menuitem" data-ctx="goal"><span class="end-tag goal" data-t="tag.goal">Goal</span><span data-t="ctx.goal">Set as destination</span></button>
+      <button type="button" role="menuitem" data-ctx="stop" id="ctxStop"><span class="end-tag stop" data-t="tag.stop">Via</span><span id="ctxStopT">Add as stop</span></button>
+      <button type="button" role="menuitem" data-ctx="wp" id="ctxWp" data-t="ctx.wp" hidden>Set destination in game</button>
+      <button type="button" role="menuitem" data-ctx="home" id="ctxHome" hidden>Set as my home</button>
+      <button type="button" role="menuitem" data-ctx="avoid" id="ctxAvoid"></button>
+      <button type="button" role="menuitem" data-ctx="avoidC" id="ctxAvoidC"></button>
+      <button type="button" role="menuitem" data-ctx="avoidR" id="ctxAvoidR"></button>
+      <button type="button" role="menuitem" data-ctx="dock" id="ctxDock"></button>
+      <button type="button" role="menuitem" data-ctx="info" data-t="ctx.info">Show info</button>
+      <button type="button" role="menuitem" data-ctx="range" data-t="ctx.range">Show jump range</button>
+      </div>
+      <div class="ctx-title ctx-maptitle" id="ctxMapTitle" data-t="ctx.map">Map</div>
+      <div class="ctx-sep" id="ctxSep"></div>
+      <div class="ctx-group" id="ctxGRoute"><div class="ctx-gh" data-t="ctx.gRoute">Route</div>
+      <button type="button" role="menuitem" data-ctx="goHome" id="ctxGoHome" data-t="home.go" hidden>Home</button>
+      <button type="button" role="menuitem" data-ctx="clear" id="ctxClear" data-t="ctx.clear">Clear route</button>
+      <button type="button" role="menuitem" data-ctx="swap" id="ctxSwap" data-t="ctx.swap">Swap start and destination</button>
+      <button type="button" role="menuitem" data-ctx="theraFrom" id="ctxTheraFrom" data-t="ctx.theraFrom">Set start: Thera</button>
+      <button type="button" role="menuitem" data-ctx="thera" id="ctxThera" data-t="ctx.thera">Set destination: Thera</button>
+      <button type="button" role="menuitem" data-ctx="fitRoute" id="ctxFitRoute" data-t="ctx.fitRoute">Show the whole route</button>
+      <button type="button" role="menuitem" data-ctx="save" id="ctxSave" data-t="ctx.save">Save route</button>
+      <button type="button" role="menuitem" data-ctx="copy" id="ctxCopy" data-t="ctx.copy">Copy route as text</button>
+      <button type="button" role="menuitem" data-ctx="avoidClear" id="ctxAvoidClear"></button>
+      </div>
+      <div class="ctx-group" id="ctxGView"><div class="ctx-gh" data-t="ctx.gView">View</div>
+      <button type="button" role="menuitem" data-ctx="fitAll" id="ctxFitAll" data-t="ctx.fitAll">Show the whole map</button>
+      <button type="button" role="menuitem" data-ctx="jita" id="ctxJita" data-t="ctx.jita">Center on Jita</button>
+      <button type="button" role="menuitem" data-ctx="rangeOff" id="ctxRangeOff" data-t="ctx.rangeOff">Hide jump / gate range</button>
+      </div>
+      <div class="ctx-group" id="ctxGLayer"><div class="ctx-gh" data-t="ctx.gLayer">Layers and data</div>
+      <button type="button" role="menuitem" data-ctx="gc" id="ctxGc"></button>
+      <button type="button" role="menuitem" data-ctx="wh" id="ctxWh"></button>
+      <button type="button" role="menuitem" data-ctx="refresh" id="ctxRefresh" data-t="ctx.refresh">Refresh now</button>
+      </div>
+    </div>
+    <div class="map-legend" id="mapLegend" role="button" tabindex="0" hidden></div>
+    <section class="notice" id="notice" hidden></section>
+    <p class="hint" data-t="hint">Drag to pan · wheel to zoom · click for info · right-click for menu</p>
+  </main>
+
+  <aside class="lpanel" id="lpanel" hidden>
+    <div class="lpan-head"><span class="lpan-title" data-t="lp.title">Map</span><button type="button" class="lpan-close" id="lpClose" data-ta="lp.hide" aria-label="Hide map panel"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4 6 8l4 4"/></svg></button></div>
+    <section class="lpan-sec" id="lpModes"><h3 data-t="ui.modes">Map modes</h3></section>
+    <section class="lpan-sec" id="lpLayers"><h3 data-t="ui.layers">Layers</h3></section>
+    <div class="lpan-rest" id="lpRest"></div>
+  </aside>
+  <div class="lp-grip" id="lpGrip" role="separator" aria-orientation="vertical" aria-controls="lpanel" tabindex="0" data-ta="grip.tip"></div>
+
+  <section class="util" id="util" hidden></section>
+  <section class="chain" id="chain" hidden></section>
+
+  <div class="side-grip" id="sideGrip" role="separator" aria-orientation="vertical" tabindex="0" data-ta="grip.tip"></div>
+  <aside class="side" id="side">
+    <div class="side-tools" id="sideTools">
+      <nav class="side-nav" id="sideNav" data-ta="nav.label"></nav>
+      <button type="button" class="sheet-toggle" id="sheetToggle" aria-expanded="true" aria-controls="sideNav">Hide</button>
+    </div>
+
+    <details class="card" id="infoCard" data-key="info" hidden>
+      <summary><span class="card-title" id="infoTitle"></span><span class="card-sum" id="infoSum"></span></summary>
+      <div class="card-body" id="info"></div>
+    </details>
+
+    <details class="card" id="measureCard" data-key="measure">
+      <summary><span class="card-title" data-t="card.measure">Route</span><span class="card-sum" id="measureSum"></span></summary>
+      <div class="card-body">
+        <div class="ends">
+          <div class="end"><label class="end-tag start" for="startIn" data-t="tag.start">Start</label><div class="end-box"><input id="startIn" class="end-in" type="text" autocomplete="off" spellcheck="false" data-tp="endPh" placeholder="Type a name or right-click the map"><ul class="suggest" role="listbox" hidden></ul></div></div>
+          <ol class="stop-list" id="stopList" hidden></ol>
+          <div class="end stop-add"><label class="end-tag stop" for="stopIn" data-t="tag.stop">Via</label><div class="end-box"><input id="stopIn" class="end-in" type="text" autocomplete="off" spellcheck="false" data-tp="stopPh" placeholder="Add a stop: type a name or right-click the map"><ul class="suggest" role="listbox" hidden></ul></div></div>
+          <div class="stop-acts" id="stopActs" hidden></div>
+          <div class="end"><label class="end-tag goal" for="goalIn" data-t="tag.goal">Goal</label><div class="end-box"><input id="goalIn" class="end-in" type="text" autocomplete="off" spellcheck="false" data-tp="endPh" placeholder="Type a name or right-click the map"><ul class="suggest" role="listbox" hidden></ul></div></div>
+          <div class="end-actions">
+            <button type="button" id="meFromBtn" data-t="me.from" hidden>From my location</button>
+            <button type="button" id="homeBtn" data-t="home.go" hidden>Home</button>
+            <button type="button" id="swap" data-t="swap">Swap</button>
+            <button type="button" id="fromThera" data-t="fromThera" data-ta="fromTheraTip">From Thera</button>
+            <button type="button" id="toThera" data-t="toThera" data-ta="toTheraTip">To Thera</button>
+            <button type="button" id="clear" data-t="clear">Clear</button>
+          </div>
+          <p class="note home-note" id="homeNote" hidden></p>
+        </div>
+        <div class="route-options">
+          <label class="check route-wh" id="routeWhLabel"><input type="checkbox" id="routeWh"> <span id="routeWhText" data-t="route.whUse">Use Thera, Turnur and chain wormholes in routes</span></label>
+          <label class="route-size-l" for="routeSize" data-t="whSize">My ship size</label>
+          <select id="routeSize"></select>
+          <button type="button" class="link" id="avoidJump" aria-controls="avoidBox"><span data-t="avoid">Avoid</span><span id="avoidCount"></span> ↓</button>
+        </div>
+        <p class="note" id="routeLayerNote" data-t="route.layersOff" hidden></p>
+        <dl class="nums" id="measureNums"></dl>
+        <details id="nxBox">
+          <summary data-t="nx.title">Nexum JSON</summary>
+          <p class="note" data-t="nx.note"></p>
+          <div class="actions"><button type="button" id="nxPick" data-t="nx.pick" disabled></button></div>
+          <input hidden type="file" id="nxFile" accept=".json,application/json" aria-label="Nexum JSON" disabled>
+          <p id="nxError" role="alert" data-t="nx.error" hidden></p>
+          <div id="nxPreview"></div>
+          <div class="actions">
+            <button id="nxApply" type="button" data-t="nx.apply" hidden></button>
+            <button id="nxCancel" type="button" data-t="nx.cancel" hidden></button>
+            <button id="nxClear" type="button" data-t="clear" hidden></button>
+          </div>
+          <div id="nxRoute" aria-live="polite"></div>
+        </details>
+        <div class="avoid" id="avoidBox" tabindex="-1" data-ta="avoidTitle"></div>
+        <div class="route-tools"><button type="button" id="routeSave" data-t="routeSave">Save route</button><button type="button" id="routeCopy" data-t="routeCopy">Copy as text</button><button type="button" id="routeLink" data-t="linkCopy">Copy link</button><button type="button" id="routeWin" data-t="cw.open" data-tt="cw.tip" aria-pressed="false" hidden>Small window</button></div>
+        <label class="check near-alert" id="nearBox"><input type="checkbox" id="nearAlert" aria-describedby="nearStatus"> <span data-t="near.alert">Alerts for gate camps, gangs and tracked names near you</span></label>
+        <label class="near-range" id="nearRangeBox" hidden><span data-t="near.range">Alert range</span> <select id="nearRange"></select></label>
+        <div class="note" id="nearStatus" role="status" hidden></div>
+        <div class="saved-routes" id="savedRoutes"></div>
+      </div>
+    </details>
+
+    <details class="card" id="jumpCard" data-key="jump">
+      <summary><span class="card-title" data-t="card.jump">Jump route</span><span class="card-sum" id="jumpSum"></span></summary>
+      <div class="card-body">
+        <div class="ends" id="jumpEnds">
+          <div class="end"><label class="end-tag start" for="jStartIn" data-t="tag.start">Start</label><div class="end-box"><input id="jStartIn" class="end-in" type="text" autocomplete="off" spellcheck="false" data-tp="endPh"><ul class="suggest" role="listbox" hidden></ul></div></div>
+          <div class="end"><label class="end-tag goal" for="jGoalIn" data-t="tag.goal">Goal</label><div class="end-box"><input id="jGoalIn" class="end-in" type="text" autocomplete="off" spellcheck="false" data-tp="endPh"><ul class="suggest" role="listbox" hidden></ul></div></div>
+          <div class="end-actions"><button type="button" id="jSwap" data-t="swap">Swap</button><button type="button" id="jClear" data-t="clear">Clear</button></div>
+        </div>
+        <div class="ship">
+          <label for="ship" data-t="shipLabel">Ship for jump drive</label>
+          <select id="ship"></select>
+          <label for="jdc" data-t="jdcLabel">Jump Drive Calibration</label>
+          <select id="jdc"></select>
+        </div>
+        <details class="tip jump-more" id="jumpMore">
+          <summary data-t="jump.more">Fatigue, Lancers, docking</summary>
+          <div class="ship">
+          <label for="fatigueIn" data-t="fat.label">Jump fatigue left</label>
+          <input id="fatigueIn" class="fat-in" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="h:mm">
+          <p class="note fat-out" id="fatigueOut"></p>
+          <p class="note me-line" id="meJump" hidden></p>
+          <label class="check st-only"><input type="checkbox" id="noLancer"> <span data-t="noLancer">Skip stops with Lancer Dreadnoughts on killmails (30 days)</span></label>
+          <label for="dockCoal" data-t="dockCoalLabel">Count as dockable: sovereignty of</label>
+          <select id="dockCoal"></select>
+          </div>
+        </details>
+        <p class="note" id="superNote" data-t="dock.super" hidden>Supercarriers and titans dock only at a Keepstar.</p>
+        <p class="range" id="rangeText"></p>
+        <dl class="nums" id="jumpNums"></dl>
+        <div class="cap-opts" id="capOpts" role="radiogroup" data-ta="capOpts"></div>
+        <ol class="hops" id="hops"></ol>
+        <div class="jf-entry" id="jfEntry" hidden></div>
+        <div class="cyno">
+          <h3><label for="cynoIn" data-t="cyno.title">E-cyno check</label></h3>
+          <div class="end-box"><input id="cynoIn" class="end-in" type="text" autocomplete="off" spellcheck="false" data-tp="cyno.ph" placeholder="Lowsec or null system"><ul class="suggest" role="listbox" hidden></ul></div>
+          <div class="cyno-out" id="cynoOut"></div>
+        </div>
+        <details class="tip">
+          <summary data-t="capHow">How stops are picked</summary>
+          <p class="note" data-t="capNote">With the same number of jumps, stops where you can dock come first, then the shortest light years. NPC stations count by themselves; for citadels, right-click a system and mark it dockable, or pick a sovereignty above. "Other systems" swaps a stop for another one in range of both neighbours.</p>
+        </details>
+      </div>
+    </details>
+
+
+
+    <details class="card" id="whCard" data-key="wh">
+      <summary><span class="card-title" data-t="card.wh">Wormholes · Pochven</span><span class="card-sum" id="whSum"></span></summary>
+      <div class="card-body">
+        <p class="note" id="whNote"></p>
+        <div id="whList"></div>
+        <div id="pochBox"></div>
+      </div>
+    </details>
+
+    <details class="card" id="liveCard" data-key="live">
+      <summary><span class="card-title" data-t="card.live">Live fights</span><span class="card-sum" id="liveSum"></span></summary>
+            <div class="card-body" id="liveBox"></div>
+    </details>
+
+    <details class="card" id="lookCard" data-key="look">
+      <summary><span class="card-title" data-t="card.look">设置</span></summary>
+      <div class="card-body look-body" id="lookPop"></div>
+    </details>
+
+    <details class="card" id="legendCard" data-key="legend">
+      <summary><span class="card-title" data-t="card.legend">Legend</span><span class="card-sum" id="legendSum"></span></summary>
+      <div class="card-body" id="legend"></div>
+    </details>
+
+    <details class="card" data-key="source">
+      <summary><span class="card-title" data-t="card.source">Data sources</span></summary>
+      <div class="card-body"><p class="note" id="source"></p></div>
+    </details>
+
+  </aside>
+
+</div>
+<!-- /body -->
+<!-- app scripts -->
+<script defer src="app/i18n-zh.js?v=401a48a42d"></script>
+<script defer src="app/page-text.js?v=72dd131a6d"></script>
+<script defer src="app/net.js?v=cfff17d81f"></script>
+<script defer src="data/map.js?v=abcc42cc4b"></script>
+<script defer src="data/map_live.js?v=c97ef39873"></script>
+<script defer src="app/live.js?v=e0cbbb48af"></script>
+<script defer src="app/killfeed.js?v=6d1647870b"></script>
+<script defer src="app/live-intel.js?v=85dc06e8b6"></script>
+<script defer src="app/intel-alerts.js?v=0bc0e9538d"></script>
+<script defer src="app/alert-delivery.js?v=6072b1885a"></script>
+<script defer src="app/refresh-schedule.js?v=6639afd207"></script>
+<script defer src="app/map-settings.js?v=d9b4a7cee3"></script>
+<script defer src="app/map-layers.js?v=82a6ed9519"></script>
+<script defer src="app/pilot-watch.js?v=89a5eb1763"></script>
+<script defer src="app/compact.js?v=ae588b7737"></script>
+<script defer src="app/livewar.js?v=1217320411"></script>
+<script defer src="app/whref.js?v=44c41452e9"></script>
+<script defer src="app/util.js?v=47766b13cb"></script>
+<script defer src="app/chain.js?v=c814ec9ffa"></script>
+<script defer src="app/coal.js?v=03e65d1314"></script>
+<script defer src="app/nexum.js?v=96fcad476e"></script>
+<script defer src="app/viewport.js?v=9300426a6a"></script>
+<script defer src="app/fatigue.js?v=71b8ad4804"></script>
+<script defer src="app/risk-trend.js?v=5daef0d179"></script>
+<script defer src="app/gate-risk.js?v=aca0d13b37"></script>
+<script defer src="app/route-view.js?v=a8ffa05f5b"></script>
+<script defer src="app/route-layers.js?v=59703eea6f"></script>
+<script defer src="app/route.js?v=7c030422b3"></script>
+<script>window.WCDraw={init:function(){},setLang:function(){},paint:function(){},active:function(){return!1},down:function(){},up:function(){},move:function(){},hover:function(){},clear:function(){},count:function(){return 0},canRoom:function(){return!1},openRoom:function(){},invited:function(){return!1},inRoom:function(){return!1},roomRelay:null};</script>
+<script defer src="app/map.js?v=91a66da40e"></script>
+</body>
+</html>

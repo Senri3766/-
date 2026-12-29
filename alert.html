@@ -292,6 +292,142 @@ input[type=range]{accent-color:var(--pb); width:100%; height:4px; cursor:pointer
   text-shadow:0 0 6px rgba(var(--glow),.4);
   box-shadow:0 0 22px rgba(var(--glow),.28), 0 12px 30px rgba(0,0,0,.65)}
 .toast.show{opacity:1; transform:translate(-50%,0)}
+
+/* =====================================================================
+ *  OPTION BUTTON PALETTE · SCHEME A（与钱包日志 / 地图页相同的「彩边淡底」方案）
+ *  每个交互选项分配一个现有调色板颜色：淡色底 + 彩色描边 + 左侧色条
+ * ===================================================================== */
+:root{
+  --good:#5fae7b; --data:#6ea8dc; --make:#6fd0c8; --amber:#d39a45; --alarm:#d94840;
+  --hot:#e0884f; --chain:#e0a040; --thera:#b08ad8; --bad:#e0675c; --friend:#62aaff;
+  --turnur:#58b39f; --inc:#8fc24a;
+}
+/* 顶部跳转按钮：收益统计=琥珀金 */
+.alert-link{
+  --lc:var(--amber);
+  color:color-mix(in srgb,var(--lc) 76%,#c9ffdc);
+  background:color-mix(in srgb,var(--lc) 7%,transparent);
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent);
+  text-shadow:none; font-weight:700;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+.alert-link-map{--lc:var(--data)}
+.alert-link:hover{
+  filter:none; color:#f2fff7;
+  background:color-mix(in srgb,var(--lc) 15%,#06100a);
+  border-color:var(--lc);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 45%,transparent);
+}
+@media (max-width:640px){
+  .topbar{flex-wrap:wrap; row-gap:8px}
+  .alert-link{min-width:0; padding:5px 11px; letter-spacing:.14em}
+}
+/* 功能按钮：统一走方案 A 彩边淡底 */
+.btn{
+  --lc:var(--data);
+  color:color-mix(in srgb,var(--lc) 76%,#c9ffdc);
+  background:color-mix(in srgb,var(--lc) 7%,transparent);
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent);
+  text-shadow:none; font-weight:600;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+.btn:hover{
+  border-color:var(--lc); color:#f2fff7;
+  background:color-mix(in srgb,var(--lc) 15%,#06100a);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 45%,transparent);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+.btn:active{filter:brightness(.92)}
+/* 主按钮：选择共享窗口=绿色选中态 */
+.btn-primary{
+  --lc:var(--good);
+  color:#f2fff7; font-weight:800;
+  background:color-mix(in srgb,var(--lc) 20%,#06100a);
+  border:1px solid color-mix(in srgb,var(--lc) 68%,#0e2116);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 55%,transparent);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 14px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+.btn-primary:hover{
+  background:color-mix(in srgb,var(--lc) 24%,#06100a);
+  border-color:var(--lc); color:#f2fff7;
+  box-shadow:inset 3px 0 0 var(--lc),0 0 16px color-mix(in srgb,var(--lc) 18%,transparent);
+}
+/* 各按钮按用途分配颜色 */
+.btn-ghost{--lc:var(--make)}                  /* 坐标框选：青色 */
+#btnClearRegion{--lc:var(--hot)}              /* 清除区域：橙色 */
+#btnApply{--lc:var(--data)}                   /* 应用区域：蓝色 */
+#btnPreview{--lc:var(--amber)}                /* 试听报警：琥珀色 */
+/* 危险/强操作：红色系选中态 */
+.btn-danger{
+  --lc:var(--alarm);
+  color:#f2fff7; font-weight:800;
+  background:color-mix(in srgb,var(--lc) 18%,#06100a);
+  border:1px solid color-mix(in srgb,var(--lc) 68%,#0e2116);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 55%,transparent);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 14px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+#btnStop{--lc:var(--alarm)}                   /* 停止：红色 */
+#btnMute{--lc:var(--bad)}                     /* 本轮消音：赤红 */
+.btn-danger:hover{
+  background:color-mix(in srgb,var(--lc) 24%,#06100a);
+  border-color:var(--lc); color:#f2fff7;
+  box-shadow:inset 3px 0 0 var(--lc),0 0 16px color-mix(in srgb,var(--lc) 18%,transparent);
+}
+.btn-ghost:hover{
+  color:#f2fff7;
+  background:color-mix(in srgb,var(--lc) 15%,#06100a);
+  border-color:var(--lc);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 45%,transparent);
+}
+/* 禁用态同样保持各自色彩，仅降低透明度 */
+.btn:disabled,.btn:disabled:hover,
+.btn-danger:disabled,.btn-danger:disabled:hover{
+  opacity:.32; cursor:not-allowed; filter:none;
+  color:color-mix(in srgb,var(--lc) 76%,#c9ffdc);
+  background:color-mix(in srgb,var(--lc) 7%,transparent);
+  border-color:color-mix(in srgb,var(--lc) 26%,#0e2116);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent);
+  text-shadow:none;
+}
+/* 声音报警开关：绿色系方案 A */
+.switch{
+  --lc:var(--good);
+  background:color-mix(in srgb,var(--lc) 7%,#030704);
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116);
+  box-shadow:inset 2px 0 0 color-mix(in srgb,var(--lc) 40%,transparent);
+}
+.switch::after{
+  background:color-mix(in srgb,var(--lc) 35%,#2c6045);
+  border:1px solid color-mix(in srgb,var(--lc) 25%,#000);
+  box-shadow:inset 0 1px 0 rgba(235,255,244,.25);
+}
+.switch:checked{
+  background:color-mix(in srgb,var(--lc) 20%,#06100a);
+  border-color:color-mix(in srgb,var(--lc) 68%,#0e2116);
+  box-shadow:inset 2px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+.switch:checked::after{
+  left:31px;
+  background:var(--lc);
+  border-color:color-mix(in srgb,var(--lc) 70%,#fff);
+  box-shadow:0 0 10px color-mix(in srgb,var(--lc) 55%,transparent);
+}
+/* 音量 / 灵敏度滑条与读数：琥珀色 / 紫色 */
+#volume{accent-color:var(--amber)}
+#sensRange{accent-color:var(--thera)}
+.vol-wrap{color:color-mix(in srgb,var(--amber) 70%,#c9ffdc)}
+.vol-val{color:color-mix(in srgb,var(--amber) 76%,#c9ffdc)}
+.sens-wrap span{
+  color:color-mix(in srgb,var(--thera) 76%,#c9ffdc);
+  border-color:color-mix(in srgb,var(--thera) 50%,#0e2116);
+  background:color-mix(in srgb,var(--thera) 14%,#06100a);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--thera) 58%,transparent);
+  text-shadow:0 0 8px color-mix(in srgb,var(--thera) 50%,transparent);
+}
 </style>
 </head>
 <body>
@@ -312,6 +448,7 @@ input[type=range]{accent-color:var(--pb); width:100%; height:4px; cursor:pointer
     <span class="pb-model">PIP-BOY 3000 MK IV</span>
   </div>
   <a class="alert-link" href="index.html" title="打开 EVE 钱包日志 · 当日收益统计">收益统计</a>
+  <a class="alert-link alert-link-map" href="map.html" title="打开 CatsEye 星图 · 星系预警">星系预警</a>
   <div class="top-meta"><span class="tm-sq"></span>LOCAL CHANNEL WATCH</div>
 </header>
 

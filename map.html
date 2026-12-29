@@ -6,11 +6,11 @@
 <meta name="robots" content="noai, noimageai">
 <meta name="theme-color" content="#050805">
 <title>EVE 地图预警 · 跳跃规划</title>
-<meta name="description" content="EVE 地图预警 · 跳跃规划">
+<meta name="description" content="EVE Online 中文离线地图：星系安全等级、主权与联盟群、实时击杀、虫洞表与虫洞链、跳跃与路线规划。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='6' fill='%2305100a' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%232bff8a'/%3E%3C/svg%3E">
-<script>window.WC_HASH = {"app/activity.css":"43360d82ce","app/activity.js":"e159c26852","app/alert-delivery.js":"6072b1885a","app/chain.js":"69f83a71ee","app/chat-alert.css":"b1ef8a9e51","app/chat-alert.js":"a7722840b8","app/coal.js":"03e65d1314","app/compact.js":"ae588b7737","app/fatigue.js":"71b8ad4804","app/gate-risk.js":"aca0d13b37","app/i18n-zh.js":"a71af28796","app/intel-alerts.js":"0bc0e9538d","app/killfeed.js":"6d1647870b","app/live-intel.js":"85dc06e8b6","app/live.js":"09f87255d5","app/livewar.js":"1217320411","app/map-layers.js":"82a6ed9519","app/map-settings.js":"cf3663e742","app/map.css":"91bb1ef68c","app/map.js":"2fb2972506","app/net.js":"cfff17d81f","app/nexum.js":"96fcad476e","app/page-text.js":"72dd131a6d","app/pilot-watch.js":"89a5eb1763","app/pipboy.css":"94b21892ff","app/pipboy.js":"2dbb915b39","app/refresh-schedule.js":"6639afd207","app/risk-trend.js":"5daef0d179","app/route-layers.js":"59703eea6f","app/route-view.js":"a8ffa05f5b","app/route.js":"7c030422b3","app/theme.js":"c3773d5eba","app/util.js":"47766b13cb","app/viewport.js":"9300426a6a","app/whref.js":"44c41452e9","data/activity-year.json":"b14e13679b","data/activity.json":"40eea5396f","data/gates.js":"08937eb30f","data/map.js":"abcc42cc4b","data/map_live.js":"bfe90fffb8","data/ships.js":"96d976765f","data/sysinfo.js":"b038a47d89","data/wh.js":"8c83c8a5fc","data/whsites.js":"a7c471291a"};</script>
+<script>window.WC_HASH = {"app/activity.css":"43360d82ce","app/activity.js":"e159c26852","app/alert-delivery.js":"6072b1885a","app/chain.js":"69f83a71ee","app/chat-alert.css":"b1ef8a9e51","app/chat-alert.js":"a7722840b8","app/coal.js":"03e65d1314","app/compact.js":"ae588b7737","app/fatigue.js":"71b8ad4804","app/gate-risk.js":"aca0d13b37","app/i18n-zh.js":"6e071216df","app/intel-alerts.js":"0bc0e9538d","app/killfeed.js":"6d1647870b","app/live-intel.js":"85dc06e8b6","app/live.js":"09f87255d5","app/livewar.js":"1217320411","app/map-layers.js":"82a6ed9519","app/map-settings.js":"cf3663e742","app/map.css":"91bb1ef68c","app/map.js":"2fb2972506","app/net.js":"cfff17d81f","app/nexum.js":"96fcad476e","app/page-text.js":"72dd131a6d","app/pilot-watch.js":"89a5eb1763","app/pipboy.css":"903a95bf35","app/pipboy.js":"2dbb915b39","app/refresh-schedule.js":"6639afd207","app/risk-trend.js":"5daef0d179","app/route-layers.js":"59703eea6f","app/route-view.js":"a8ffa05f5b","app/route.js":"7c030422b3","app/theme.js":"c3773d5eba","app/util.js":"47766b13cb","app/viewport.js":"9300426a6a","app/whref.js":"44c41452e9","data/activity-year.json":"b14e13679b","data/activity.json":"40eea5396f","data/gates.js":"08937eb30f","data/map.js":"abcc42cc4b","data/map_live.js":"bfe90fffb8","data/ships.js":"96d976765f","data/sysinfo.js":"b038a47d89","data/wh.js":"8c83c8a5fc","data/whsites.js":"a7c471291a"};</script>
 <link rel="stylesheet" href="app/map.css?v=91bb1ef68c">
-<link rel="stylesheet" href="app/pipboy.css?v=94b21892ff">
+<link rel="stylesheet" href="app/pipboy.css?v=903a95bf35">
 <link rel="stylesheet" href="app/chat-alert.css?v=b1ef8a9e51">
 <script src="app/theme.js?v=c3773d5eba"></script>
 <script src="app/pipboy.js?v=2dbb915b39"></script>
@@ -18,7 +18,7 @@
 <body>
 <!-- body -->
 <div class="app act-on" id="app"><!-- act-on: keeps the place of #actLine free from the first paint; map.js takes it away when the line is off -->
-  <h1 class="sr">EVE 地图预警 · 跳跃规划</h1>
+  <h1 class="sr">EVE Online 中文离线地图：星系、路线、虫洞与实时击杀</h1>
   <header class="bar">
     <button type="button" id="mapMenu" aria-expanded="true" aria-controls="views mapTools mapSettings"><span aria-hidden="true">☰</span> <span data-t="phone.menu">Menu</span></button>
     <div class="brand">
@@ -38,7 +38,7 @@
     </div>
     <nav class="bar-nav" aria-label="页面跳转">
       <a class="bar-link bar-link-wallet" href="index.html" title="打开 EVE 钱包日志 · 收益统计">收益统计</a>
-      <a class="bar-link bar-link-alert" href="alert.html" title="打开 EVE 本地预警 · ocr识别">本地预警</a>
+      <a class="bar-link bar-link-alert" href="alert.html" title="打开 EVE 本地频道预警">本地预警</a>
     </nav>
     <div class="views" id="views" role="tablist" hidden></div>
     <div class="map-sw" id="mapSw" role="group" data-ta="sw.label" hidden>
@@ -46,6 +46,7 @@
       <button type="button" data-sub="chain" aria-pressed="false" data-t="view.chain">Chain</button>
       <button type="button" data-sub="wh" aria-pressed="false" data-t="sw.wh">Wormhole tables</button>
     </div>
+    <button type="button" class="search-toggle" id="searchToggle" aria-expanded="false" aria-controls="q" aria-label="展开查找星系" title="展开查找星系"><span class="st-arrow" aria-hidden="true">▼</span></button>
     <div class="search">
       <label class="sr" for="q" data-t="searchPh">Find a solar system</label>
       <input id="q" type="search" autocomplete="off" spellcheck="false" data-tp="searchPh" placeholder="Find a solar system">
@@ -389,7 +390,7 @@
   <div class="ca-banner-actions"><button type="button" class="ca-b-btn" id="caBannerLocate">定位星系</button></div>
 </section>
 <!-- app scripts -->
-<script defer src="app/i18n-zh.js?v=a71af28796"></script>
+<script defer src="app/i18n-zh.js?v=6e071216df"></script>
 <script defer src="app/page-text.js?v=72dd131a6d"></script>
 <script defer src="app/net.js?v=cfff17d81f"></script>
 <script defer src="data/map.js?v=abcc42cc4b"></script>
@@ -419,6 +420,68 @@
 <script defer src="app/route-layers.js?v=59703eea6f"></script>
 <script defer src="app/route.js?v=7c030422b3"></script>
 <script>window.WCDraw={init:function(){},setLang:function(){},paint:function(){},active:function(){return!1},down:function(){},up:function(){},move:function(){},hover:function(){},clear:function(){},count:function(){return 0},canRoom:function(){return!1},openRoom:function(){},invited:function(){return!1},inRoom:function(){return!1},roomRelay:null};</script>
+<script>
+(function(){
+  var bar=document.querySelector('.bar');
+  var toggle=document.getElementById('searchToggle');
+  var box=bar&&bar.querySelector('.search');
+  var input=document.getElementById('q');
+  if(!bar||!toggle||!box||!input)return;
+  var raf=0;
+  function vis(e){var c=getComputedStyle(e),r=e.getBoundingClientRect();return c.display!=='none'&&c.visibility!=='hidden'&&r.width>8&&r.height>8;}
+  function hit(a,b){return Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2;}
+  function setOpen(open){
+    if(!bar.classList.contains('search-folded'))return;
+    bar.classList.toggle('search-open',!!open);
+    toggle.setAttribute('aria-expanded',open?'true':'false');
+    var label=open?'收起查找星系':'展开查找星系';
+    toggle.setAttribute('aria-label',label);toggle.title=label;
+    if(open){input.focus();if(input.select)input.select();}
+  }
+  function detect(){
+    var app=document.getElementById('app');
+    if(app&&app.classList.contains('v-page'))return;
+    var wasOpen=bar.classList.contains('search-open');
+    bar.classList.remove('search-folded','search-open');
+    toggle.setAttribute('aria-expanded','false');
+    toggle.setAttribute('aria-label','展开查找星系');toggle.title='展开查找星系';
+    var need=false,sr=box.getBoundingClientRect();
+    if(window.innerWidth<=940||sr.width<146)need=true;
+    if(document.documentElement.scrollWidth>window.innerWidth+1)need=true;
+    var kids=[].slice.call(bar.children).filter(function(e){return e!==toggle&&e!==box&&vis(e);});
+    var bn=bar.querySelector('.brand-name'),br=bn?bn.getBoundingClientRect():null;
+    kids.forEach(function(e,i){
+      var r=e.getBoundingClientRect();
+      if(br&&!e.contains(bn)&&!bn.contains(e)&&hit(br,r))need=true;
+      for(var j=i+1;j<kids.length;j++){if(hit(r,kids[j].getBoundingClientRect()))need=true;}
+    });
+    var bm=bar.querySelector('.brand-model');
+    if(br&&bm&&vis(bm)&&hit(br,bm.getBoundingClientRect()))need=true;
+    if(need){
+      bar.classList.add('search-folded');
+      if(wasOpen){bar.classList.add('search-open');toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','收起查找星系');toggle.title='收起查找星系';}
+    }
+  }
+  function schedule(){cancelAnimationFrame(raf);raf=requestAnimationFrame(detect);}
+  toggle.addEventListener('click',function(e){e.stopPropagation();setOpen(!bar.classList.contains('search-open'));});
+  document.addEventListener('click',function(e){
+    if(bar.classList.contains('search-open')&&!box.contains(e.target)&&e.target!==toggle&&!toggle.contains(e.target))setOpen(false);
+  });
+  document.addEventListener('keydown',function(e){
+    var t=e.target,editing=t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+    if(e.key==='/'&&!editing&&bar.classList.contains('search-folded')&&!bar.classList.contains('search-open')){
+      setOpen(true);
+    }else if(e.key==='Escape'&&bar.classList.contains('search-open')&&bar.classList.contains('search-folded')){
+      setOpen(false);
+    }
+  },true);
+  window.addEventListener('resize',schedule);
+  window.addEventListener('load',schedule);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(schedule);
+  if(window.MutationObserver){var app=document.getElementById('app');if(app)new MutationObserver(schedule).observe(app,{attributes:true,attributeFilter:['class']});}
+  detect();setTimeout(detect,120);setTimeout(detect,500);setTimeout(detect,1200);
+})();
+</script>
 <script defer src="app/map.js?v=2fb2972506"></script>
 <script defer src="app/chat-alert.js?v=a7722840b8"></script>
 </body>

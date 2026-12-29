@@ -107,3 +107,40 @@ html[data-cvd]{--good:#4aa3ff !important;--bad:#ff6257 !important;--bad-text:#ff
   .bar-nav{order:2;margin-left:auto;gap:5px}
   .bar-nav .bar-link{padding:4px 8px;font-size:calc(11px * var(--fz));letter-spacing:.04em}
 }
+/* 长标题：标题不压缩，窄屏隐藏型号徽章避免重叠 */
+.bar .brand{flex:0 0 auto;min-width:max-content}
+.brand-text{flex:none}
+@media (max-width:1500px){.brand-model{display:none !important}}
+
+/* 窄屏折叠搜索框为 ▼ 按钮 */
+.search-toggle{
+  display:none;align-items:center;justify-content:center;flex:none;
+  width:34px;height:30px;padding:0;border-radius:7px;cursor:pointer;
+  --lc:var(--make);
+  color:color-mix(in srgb,var(--lc) 76%,#c9ffdc) !important;
+  background:color-mix(in srgb,var(--lc) 7%,transparent) !important;
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116) !important;
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent) !important;
+  font:700 12px/1 var(--mono) !important;text-shadow:none !important;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+.search-toggle:hover,.search-toggle:focus-visible{
+  color:#f2fff7 !important;outline:none;
+  background:color-mix(in srgb,var(--lc) 15%,#06100a) !important;
+  border-color:var(--lc) !important;
+  box-shadow:inset 3px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent) !important;
+}
+.search-toggle .st-arrow{display:block;transform:translateY(-1px);transition:transform .15s}
+.search-toggle[aria-expanded="true"] .st-arrow{transform:rotate(180deg) translateY(1px)}
+.bar.search-folded .search{display:none}
+.bar.search-folded .search-toggle{display:inline-flex;order:3}
+.bar.search-folded.search-open .search{
+  display:block;order:3;flex:1 1 180px;min-width:150px;max-width:320px;
+}
+@media (max-width:860px){
+  .bar.search-folded .search-toggle{order:0}
+  .bar.search-folded:not(.search-open) .search-toggle{margin-left:auto}
+  .bar.search-folded.search-open .search{
+    order:0;flex:1 1 140px;min-width:120px;max-width:none;width:auto;
+  }
+}

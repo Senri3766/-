@@ -161,6 +161,8 @@
     activeIntel: new Map(),
     leaveRings: new Map(),
     lastIntelSys: null,
+    lastIntelByCtx: new Map(),
+    lastIntelByFile: new Map(),
     intelSeq: 0,
     feed: [],
     pending: new Map(),
@@ -184,7 +186,8 @@
       scanning: false,
       lastListTs: 0,
       lastScan: 0,
-      lastFile: ''
+      lastFile: '',
+      knownOld: new Set()
     }
   };
 
@@ -255,13 +258,19 @@
     return /频道置顶信息|频道更换为|频道公告|Channel changed to|Channel MOTD/i.test(String(content || ''));
   }
 
+  function pilotKey(v) {
+    return String(v == null ? '' : v).replace(/[*＊★☆]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
   function parseIntelPayload(rawContent) {
     var s = String(rawContent == null ? '' : rawContent).replace(/<[^>]+>/g, ' ');
-    s = s.replace(/[*＊★☆]/g, ' ').replace(/\s+/g, ' ').trim();
+    s = s.replace(/\s+/g, ' ').trim();
     if (!s || /频道更换为|频道置顶信息|频道公告|Channel changed to|Channel MOTD/i.test(s)) return null;
-    var tokens = s.split(' ');
+    // 保留带标记的原始 token（如 39P-1J*）用于区分星系与敌对 ID；后续解析使用去掉星号的 token。
+    var rawTokens = s.split(' ').filter(function (v) { return v.replace(/[*＊★☆]/g, '') !== ''; });
+    var tokens = rawTokens.map(function (v) { return v.replace(/[*＊★☆]/g, ''); });
     var count = '';
-    var restTokens = [];
+    var restTokens = [], restRaw = [];
     for (var i = 0; i < tokens.length; i++) {
       var t = tokens[i];
       var m = t.match(/^[xX×]?(\d{1,3})(\+?)(?:人)?$/);
@@ -270,30 +279,106 @@
         continue;
       }
       restTokens.push(t);
+      restRaw.push(rawTokens[i]);
     }
     tokens = restTokens;
+    rawTokens = restRaw;
     if (!tokens.length) return null;
 
     function low(v) { return String(v).toLowerCase(); }
     var cleaned = tokens.map(function (v) { return v.replace(STRIP_PUNCT, ''); });
-    var sysPos = -1, sysIdx = -1;
+
+    function splitPilotShip(words, allowUnknown) {
+      var ws = words.slice();
+      var pilot = ws.join(' ');
+      var ship = '未探明';
+      var shipFound = false;
+      for (var k = Math.min(3, ws.length - 1); k >= 1; k--) {
+        var cand = ws.slice(ws.length - k).join(' ');
+        var isCnShip = k === 1 && /级$/.test(cand);
+        if (SHIP_NAME_SET.has(low(cand)) || isCnShip) {
+          var pname = ws.slice(0, ws.length - k).join(' ');
+          if (pname) { pilot = pname; ship = cand; shipFound = true; }
+          break;
+        }
+      }
+      if (!shipFound && allowUnknown && /^(unknown|未知|未探明)$/i.test(ws[ws.length - 1])) {
+        var p2 = ws.slice(0, -1).join(' ');
+        if (p2) { pilot = p2; ship = '未探明'; shipFound = true; }
+      }
+      return { pilot: pilot, ship: ship, shipFound: shipFound };
+    }
+
+    // 星系与敌对 ID 区分：按特征给候选星系打分，而不是“第一个命中的词就是星系”。
+    // 优先级：系统标记（* / ＊）> 规范大小写一致（如 CAT 与玩家名 black cat 里的 cat 区分）>
+    // 位于开头/结尾 > 含数字或连字符的系统名 > 紧邻船型。低置信度候选（玩家名里的 cat）按玩家名处理。
+    var cands = [];
     for (var p = 0; p < cleaned.length; p++) {
       if (!cleaned[p]) continue;
       var idx = resolveSys(cleaned[p]);
-      if (idx >= 0) { sysPos = p; sysIdx = idx; break; }
+      if (idx < 0) continue;
+      var raw = String(rawTokens[p] || '');
+      var clean = cleaned[p];
+      var info = sysInfo[idx];
+      var hasMark = /[*＊★☆、,，;；]/.test(raw);
+      var sysCanon = String(info.name || '');
+      // EVE 情报里常把星系名写成全大写（如 Cat → CAT）；与全小写的玩家名 cat 区分开
+      var isExact = clean === sysCanon || clean === sysCanon.toUpperCase() || (!!info.zh && clean === info.zh);
+      var hasCode = /[0-9-]/.test(clean);
+      var prevTok = p > 0 ? tokens[p - 1] : '';
+      var nextTok = p + 1 < tokens.length ? tokens[p + 1] : '';
+      var prevIsShip = !!prevTok && (SHIP_NAME_SET.has(low(prevTok)) || /级$/.test(prevTok));
+      var nextIsShip = !!nextTok && (SHIP_NAME_SET.has(low(nextTok)) || /级$/.test(nextTok));
+      var sc = 0;
+      if (hasMark) sc += 100;
+      if (isExact) sc += 40;
+      if (p === 0) sc += 30;
+      if (p === tokens.length - 1) sc += 18;
+      if (hasCode) sc += 18;
+      if (prevIsShip) sc += 15;
+      cands.push({ p: p, idx: idx, score: sc, baseScore: sc, nextIsShip: nextIsShip });
     }
+    var bestCand = null;
+    for (var ci = 0; ci < cands.length; ci++) {
+      var c = cands[ci];
+      if (c.nextIsShip && (c.baseScore > 0 || cands.length > 1)) c.score += 15;
+      if (!bestCand || c.score > bestCand.score) bestCand = c;
+    }
+    var sysPos = -1, sysIdx = -1;
+    if (bestCand && bestCand.score >= 15) { sysPos = bestCand.p; sysIdx = bestCand.idx; }
+
     if (sysPos < 0) {
       var c0 = tokens[0] ? low(tokens[0]) : '';
-      if (INTEL_CMD_CLR.indexOf(c0) >= 0) {
-        var pwords = tokens.slice(1).filter(function (v) { return INTEL_CMD_NV.indexOf(low(v)) < 0; });
-        return { kind: 'clr', sysIdx: null, pilot: pwords.join(' '), count: count };
+      var clrPos = -1;
+      for (var cp = 0; cp < tokens.length; cp++) {
+        if (INTEL_CMD_CLR.indexOf(low(tokens[cp])) >= 0) { clrPos = cp; break; }
       }
-      if (INTEL_CMD_NV.indexOf(c0) >= 0) {
+      if (c0 === 'nv' || INTEL_CMD_NV.indexOf(c0) >= 0) {
         var nwords = tokens.slice(1).filter(function (v) { return INTEL_CMD_NV.indexOf(low(v)) < 0; });
         return { kind: 'intel', sysIdx: null, pilot: nwords.length ? nwords.join(' ') : '—', ship: '未探明', nv: true, count: count };
       }
+      if (clrPos >= 0) {
+        var pwords = tokens.filter(function (v, i2) {
+          return i2 !== clrPos && INTEL_CMD_NV.indexOf(low(v)) < 0 && INTEL_CMD_CLR.indexOf(low(v)) < 0;
+        });
+        return { kind: 'clr', sysIdx: null, pilot: pwords.join(' '), count: count };
+      }
+      // 没有明确星系但带船型/未探明：按无星系情报返回，由 applyIntelPayload 用同一发言人的最近星系关联
+      var nvFlag0 = false, words0 = [];
+      for (var q = 0; q < tokens.length; q++) {
+        if (INTEL_CMD_NV.indexOf(low(tokens[q])) >= 0) { nvFlag0 = true; continue; }
+        words0.push(tokens[q]);
+      }
+      if (nvFlag0 && words0.length) {
+        return { kind: 'intel', sysIdx: null, pilot: words0.join(' '), ship: '未探明', nv: true, count: count };
+      }
+      var sp0 = splitPilotShip(words0, false);
+      if (sp0.shipFound) {
+        return { kind: 'intel', sysIdx: null, pilot: sp0.pilot, ship: sp0.ship, nv: false, count: count };
+      }
       return null;
     }
+
     var rest = tokens.filter(function (_, i2) { return i2 !== sysPos; });
     if (!rest.length) return null;
     if (rest.length === 1 && INTEL_CMD_CLR.indexOf(low(rest[0])) >= 0) {
@@ -317,24 +402,10 @@
       return null;
     }
     if (nvFlag) return { kind: 'intel', sysIdx: sysIdx, pilot: words.join(' '), ship: '未探明', nv: true, count: count };
-    if (words.length < 2) return null;
+    if (words.length < 2 && !(words.length === 1 && (/^\d{4,}$/.test(words[0]) || count))) return null;
     var ws = words.slice();
-    var pilot = ws.join(' ');
-    var ship = '未探明';
-    var shipFound = false;
-    for (var k = Math.min(3, ws.length - 1); k >= 1; k--) {
-      var cand = ws.slice(ws.length - k).join(' ');
-      var isCnShip = k === 1 && /级$/.test(cand);
-      if (SHIP_NAME_SET.has(low(cand)) || isCnShip) {
-        var pname = ws.slice(0, ws.length - k).join(' ');
-        if (pname) { pilot = pname; ship = cand; shipFound = true; }
-        break;
-      }
-    }
-    if (!shipFound && /^(unknown|未知|未探明)$/i.test(ws[ws.length - 1])) {
-      var p2 = ws.slice(0, -1).join(' ');
-      if (p2) { pilot = p2; ship = '未探明'; shipFound = true; }
-    }
+    var sp = splitPilotShip(ws, true);
+    var pilot = sp.pilot, ship = sp.ship, shipFound = sp.shipFound;
     if (!shipFound) {
       // 没写船型（如 “39P-1J*  Tigan Rapanos”）时整段作为敌对 ID，船型记为未探明。
       // 含问号/感叹号或长句的普通聊天不当作情报，避免误报。
@@ -346,19 +417,37 @@
     return { kind: 'intel', sysIdx: sysIdx, pilot: pilot, ship: ship, nv: false, count: count };
   }
 
+  function ctxOf(meta) { return String((meta && (meta.ctxKey || meta.file)) || 'default'); }
+  function speakerCtxKey(meta) { return ctxOf(meta) + '\u0001' + String((meta && meta.speaker) || ''); }
+
   function applyIntelPayload(p, raw, meta) {
     if (!p) return false;
     meta = meta || {};
     var sysIdx = p.sysIdx;
     if (sysIdx == null) {
-      if (S.lastIntelSys == null) return false;
-      sysIdx = S.lastIntelSys;
+      // 带玩家 ID 但没有星系的 clr：优先按当前目标里的玩家 ID 反查所在星系。
+      if (p.kind === 'clr' && p.pilot) {
+        var pk = pilotKey(p.pilot), hit = null;
+        S.activeIntel.forEach(function (e, idx) {
+          if (hit == null && pilotKey(e.pilot) === pk) hit = idx;
+        });
+        if (hit != null) sysIdx = hit;
+      }
+      if (sysIdx == null) {
+        // 无星系的后续消息 / 单独 clr：先找同一发言人，再找同一频道，最后才回退到全局。
+        var sk = speakerCtxKey(meta), fk = ctxOf(meta);
+        if (meta.speaker && S.lastIntelByCtx.has(sk)) sysIdx = S.lastIntelByCtx.get(sk);
+        else if (S.lastIntelByFile.has(fk)) sysIdx = S.lastIntelByFile.get(fk);
+        else if (S.lastIntelSys != null && (S.activeIntel.size <= 1 || S.activeIntel.has(S.lastIntelSys))) sysIdx = S.lastIntelSys;
+        else if (S.activeIntel.size === 1) sysIdx = S.activeIntel.keys().next().value;
+      }
+      if (sysIdx == null) return false;
     }
     if (p.kind === 'clr') {
       clearIntel(sysIdx, raw, meta, p.pilot || '', p.count || '');
       return true;
     }
-    addIntel(sysIdx, { pilot: p.pilot, ship: p.ship, nv: !!p.nv, count: p.count || '' }, meta);
+    addIntel(sysIdx, { pilot: p.pilot, ship: p.ship, nv: !!p.nv, count: p.count || '', speaker: meta.speaker || '' }, meta);
     return true;
   }
 
@@ -401,6 +490,7 @@
     var content = line.content;
     if (!content || isIgnoredChannelNotice(line.speaker, content)) return false;
     var speaker = line.speaker || '';
+    meta.speaker = speaker;
     var key = String(meta.ctxKey || meta.file || 'default') + '\u0001' + speaker;
     var p0 = parseIntelPayload(content);
     if (p0) {
@@ -479,10 +569,25 @@
     scheduleUI();
   }
 
+  function armIntelExpiry(entry, sysIdx) {
+    clearTimeout(entry._timer);
+    var remain = Math.max(0, (entry.until || Date.now()) - Date.now());
+    entry._timer = setTimeout(function () {
+      if (S.activeIntel.get(sysIdx) !== entry) return;
+      S.activeIntel.delete(sysIdx);
+      scheduleUI();
+      if (hasMapRings()) wakeRings();
+    }, remain + 40);
+  }
+
   function addIntel(sysIdx, info, meta) {
     meta = meta || {};
     var s = sysInfo[sysIdx];
     if (!s) return;
+    var old = S.activeIntel.get(sysIdx);
+    if (old) clearTimeout(old._timer);
+    var nowTs = Date.now();
+    var ttl = clamp(S.settings.redSec, 30, 300) * 1000;
     var nw = nearestWatchFor(sysIdx);
     var entry = {
       id: ++S.intelSeq,
@@ -493,7 +598,8 @@
       ship: info.ship || '未探明',
       nv: !!info.nv,
       count: info.count || '',
-      ts: Date.now(),
+      ts: nowTs,
+      until: nowTs + ttl,
       source: meta.source || 'chatlog',
       file: meta.file || '',
       dist: nw ? nw.dist : null,
@@ -501,8 +607,11 @@
       inRange: !!nw
     };
     S.activeIntel.set(sysIdx, entry);
+    armIntelExpiry(entry, sysIdx);
     S.leaveRings.delete(sysIdx);
     S.lastIntelSys = sysIdx;
+    S.lastIntelByFile.set(ctxOf(meta), sysIdx);
+    if (meta.speaker) S.lastIntelByCtx.set(speakerCtxKey(meta), sysIdx);
     pushFeed(entry);
     if (entry.inRange) {
       wakeRings();
@@ -517,11 +626,14 @@
     var s = sysInfo[sysIdx];
     if (!s) return;
     var prev = S.activeIntel.get(sysIdx);
+    if (prev) clearTimeout(prev._timer);
     var nw = nearestWatchFor(sysIdx);
     var range = nw || (prev && prev.inRange ? { dist: prev.dist, watchName: prev.watchName } : null);
     S.activeIntel.delete(sysIdx);
     S.leaveRings.delete(sysIdx);
     S.lastIntelSys = sysIdx;
+    S.lastIntelByFile.set(ctxOf(meta), sysIdx);
+    if (meta.speaker) S.lastIntelByCtx.set(speakerCtxKey(meta), sysIdx);
     var entry = {
       id: ++S.intelSeq,
       type: 'clr',
@@ -568,7 +680,7 @@
       kicker: e.nv ? '未探明目标 · 橙色预警' : '敌对活动 · 红色预警',
       title: '<span class="ca-b-sys">' + esc(e.sysName) + '</span><span class="ca-b-dist">' + esc(rangeTxt) + '</span>' +
         (e.count ? '<span class="ca-b-cnt">' + esc(e.count) + ' 人</span>' : ''),
-      sub: e.pilot + ' · ' + e.ship + (e.count ? ' · 人数 ' + e.count : '') + ' · ' + fmtClock(new Date(e.ts))
+      sub: '敌对 ID：' + e.pilot + ' · ' + e.ship + (e.count ? ' · 人数 ' + e.count : '') + ' · ' + fmtClock(new Date(e.ts))
     };
   }
 
@@ -652,7 +764,7 @@
   function wakeRings() {
     ensureRingCanvas();
     if (!ringCanvas || ringRaf) return;
-    ringRaf = requestAnimationFrame(drawRings);
+    ringRaf = requestAnimationFrame(ringTick);
   }
 
   function drawWatchRing(ctx, sx, sy, r) {
@@ -696,20 +808,67 @@
     ctx.restore();
   }
 
-  function drawRings() {
-    ringRaf = 0;
-    var now = Date.now();
-    var perf = (window.performance && performance.now) ? performance.now() : now;
-    S.leaveRings.forEach(function (r, idx) {
-      if (!r || r.until <= now) S.leaveRings.delete(idx);
-    });
-    ensureRingCanvas();
-    if (!ringCanvas || !ringCtx) return;
+  // 上一帧已经由地图绘制同步过的视图；只有视图未变化时，独立呼吸动画才自行绘制
+  var ringMapView = null;
+  var ringPainted = false;
+  var ringExpirySwept = 0;
+
+  function ringView() {
     var view = window.WCMapView && window.WCMapView.get ? window.WCMapView.get() : null;
-    if (!view || !(view.w > 2) || !(view.h > 2) || !isFinite(view.k) || view.k <= 0) {
-      if (hasMapRings()) ringRaf = requestAnimationFrame(drawRings);
+    if (!view || !(view.w > 2) || !(view.h > 2) || !isFinite(view.k) || view.k <= 0) return null;
+    return view;
+  }
+
+  function sameRingView(a, b) {
+    return !!a && !!b && a.k === b.k && a.ox === b.ox && a.oy === b.oy && a.w === b.w && a.h === b.h;
+  }
+
+  function clearRingsCanvas() {
+    ensureRingCanvas();
+    if (ringCanvas && ringCtx) {
+      ringCtx.setTransform(1, 0, 0, 1, 0, 0);
+      ringCtx.clearRect(0, 0, ringCanvas.width, ringCanvas.height);
+    }
+    ringPainted = false;
+  }
+
+  function ringTick() {
+    ringRaf = 0;
+    if (!hasMapRings()) {
+      if (ringPainted) clearRingsCanvas();
       return;
     }
+    var now = Date.now();
+    if (!ringExpirySwept || now - ringExpirySwept > 500) {
+      ringExpirySwept = now;
+      var intelExpired = false;
+      S.activeIntel.forEach(function (e, idx) {
+        if (!e || (e.until && e.until <= now)) { clearTimeout(e && e._timer); S.activeIntel.delete(idx); intelExpired = true; }
+      });
+      if (intelExpired) scheduleUI();
+      S.leaveRings.forEach(function (r, idx) {
+        if (!r || r.until <= now) S.leaveRings.delete(idx);
+      });
+    }
+    var view = ringView();
+    if (!view) {
+      if (hasMapRings()) ringRaf = requestAnimationFrame(ringTick);
+      return;
+    }
+    // 地图拖动/缩放时 bt 会先变化、地图下一帧才重绘：
+    // 此时若抢先按新视图画圈，圈会跑在地图前面或落后一拍；改为等地图帧完成后由 WCMapFrame 同步绘制。
+    var synced = ringMapView;
+    if (synced && !sameRingView(view, synced)) {
+      ringRaf = requestAnimationFrame(ringTick);
+      return;
+    }
+    paintRings(view, now, (window.performance && performance.now) ? performance.now() : now);
+    if (hasMapRings()) ringRaf = requestAnimationFrame(ringTick);
+  }
+
+  function paintRings(view, now, perf) {
+    ensureRingCanvas();
+    if (!ringCanvas || !ringCtx) return;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     var W = Math.round(view.w), H = Math.round(view.h);
     var bw = Math.max(1, Math.round(W * dpr)), bh = Math.max(1, Math.round(H * dpr));
@@ -754,8 +913,23 @@
       var fade = Math.min(1, remain / 800);
       drawRingShape(ctx, sx, sy, RING_YELLOW, base, phase, fade);
     });
-    if (hasMapRings()) ringRaf = requestAnimationFrame(drawRings);
+    ringMapView = { k: view.k, ox: view.ox, oy: view.oy, w: view.w, h: view.h };
+    ringPainted = true;
   }
+
+  // 地图每完成一帧绘制后立刻调用：用同一视图同步重画预警圈，拖动/缩放时不再滞后
+  window.WCMapFrame = function () {
+    var view = ringView();
+    if (!view) return;
+    if (!hasMapRings()) {
+      if (ringPainted) clearRingsCanvas();
+      ringMapView = null;
+      return;
+    }
+    var now = Date.now();
+    paintRings(view, now, (window.performance && performance.now) ? performance.now() : now);
+    if (!ringRaf) ringRaf = requestAnimationFrame(ringTick);
+  };
 
   /* ============================================================
    * 提示音 / 浏览器通知
@@ -876,6 +1050,21 @@
   function channelWatched(fileName) {
     return S.watchChannels.indexOf(channelFromFileName(fileName)) >= 0;
   }
+  // 同频道可能存在多份历史日志：只取活跃时间（lastModified）距离现在最近的一份
+  function pickLatestPerChannel(files) {
+    var best = new Map();
+    Array.from(files || []).forEach(function (info) {
+      if (!info || !info.name) return;
+      var ch = channelFromFileName(info.name);
+      var prev = best.get(ch);
+      if (!prev ||
+          info.lastModified > prev.lastModified ||
+          (info.lastModified === prev.lastModified && String(info.name) > String(prev.name))) {
+        best.set(ch, info);
+      }
+    });
+    return Array.from(best.values());
+  }
   function clearOffsetsForChannel(ch) {
     Array.from(S.chat.offsets.keys()).forEach(function (name) {
       if (channelFromFileName(name) === ch) S.chat.offsets.delete(name);
@@ -925,8 +1114,8 @@
     if (S.chat.connected) {
       var wc = S.watchChannels.length;
       if (!wc) return '已连接 <b>' + esc(S.chat.name || 'Chatlogs') + '</b>，但尚未选择预警频道 — 请在下方勾选（可多选）。';
-      var activeLogs = 0;
-      S.chat.files.forEach(function (f) { if (channelWatched(f.name)) activeLogs++; });
+      var activeLogs = pickLatestPerChannel(S.chat.files.values())
+        .filter(function (f) { return channelWatched(f.name); }).length;
       return '已连接 <b>' + esc(S.chat.name || 'Chatlogs') + '</b> · 预警频道 ' + wc + ' 个 · 当前日志 ' + activeLogs + ' 个 · 最近扫描 ' +
         (S.chat.lastScan ? fmtClock(new Date(S.chat.lastScan)) : '—');
     }
@@ -973,6 +1162,7 @@
     S.chat.encodings.clear();
     S.chat.files.clear();
     S.chat.channelMap.clear();
+    S.chat.knownOld.clear();
     S.chat.uiChannels = [];
     S.chat.lastListTs = 0;
     savePrefs();
@@ -1028,7 +1218,7 @@
     scanChatlogs();
     S.chat.timer = setInterval(function () {
       if (S.chat.connected && !document.hidden) scanChatlogs();
-    }, 2500);
+    }, 2000);
   }
 
   function processChatLine(line, fileName) {
@@ -1081,12 +1271,15 @@
     ch.scanning = true;
     try {
       var now = Date.now();
-      if (ch.lastListTs === 0 || now - ch.lastListTs > 12000) {
+      if (ch.lastListTs === 0 || now - ch.lastListTs > 1800) {
         var found = [];
         var channelMap = new Map();
+        if (!ch.knownOld) ch.knownOld = new Set();
         for await (var h of ch.handle.values()) {
           var name = h.name || '';
           if (!/\.?txt$/i.test(name)) continue;
+          // 已知超过 6 小时的历史日志直接跳过，避免高频扫描时对上千份旧文件重复 getFile
+          if (ch.knownOld.has(name)) continue;
           try {
             var f = await h.getFile();
             if (now - f.lastModified < 6 * 3600 * 1000) {
@@ -1095,6 +1288,8 @@
               var co = channelMap.get(cname);
               if (!co) channelMap.set(cname, { count: 1, last: f.lastModified });
               else { co.count++; if (f.lastModified > co.last) co.last = f.lastModified; }
+            } else {
+              ch.knownOld.add(name);
             }
           } catch (e) {}
         }
@@ -1110,14 +1305,26 @@
             var nf = await info.h.getFile();
             info.size = nf.size;
             info.lastModified = nf.lastModified;
+            if (now - nf.lastModified >= 6 * 3600 * 1000 && ch.knownOld) ch.knownOld.add(nm);
           } catch (e) {
             ch.files.delete(nm);
           }
         }
       }
-      var active = Array.from(ch.files.values())
+      var latestPerChannel = pickLatestPerChannel(ch.files.values());
+      var keepNames = new Set(latestPerChannel.map(function (x) { return x.name; }));
+      // 同频道旧日志已被更新的一份替代：清掉旧读取进度，避免之后误补读旧消息
+      var superseded = Array.from(ch.files.keys()).filter(function (name) { return !keepNames.has(name); });
+      superseded.forEach(function (name) {
+        ch.offsets.delete(name);
+        ch.encodings.delete(name);
+      });
+      var active = latestPerChannel
         .filter(function (x) { return channelWatched(x.name); })
         .filter(function (x) { return now - x.lastModified < 15 * 60 * 1000 || ch.offsets.has(x.name); })
+        .sort(function (a, b) {
+          return b.lastModified - a.lastModified || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0);
+        })
         .slice(0, 24);
       for (var a = 0; a < active.length; a++) await readNewChatFile(active[a], now);
       ch.lastScan = Date.now();
@@ -1169,9 +1376,134 @@
     if (rb) rb.hidden = !S.chat.needsPermission;
     var rs = $('caRescanBtn');
     if (rs) rs.disabled = !S.chat.connected;
+    var st = $('caScanTime');
+    if (st) st.textContent = '最近扫描 ' + (S.chat.lastScan ? fmtClock(new Date(S.chat.lastScan)) : '—');
+  }
+
+  /* ============================================================
+   * 地图左侧「回到预警星系」按钮：单个直接定位，多个弹出菜单选择
+   * ============================================================ */
+  var jumpBtnEl = null;
+  var jumpMenuEl = null;
+
+  function hideJumpMenu() {
+    if (jumpMenuEl) jumpMenuEl.hidden = true;
+    if (jumpBtnEl) jumpBtnEl.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderJumpMenu() {
+    if (!jumpMenuEl) return;
+    var html = '<div class="ca-jump-head">跳到预警星系</div>';
+    html += S.watchSystems.map(function (idx) {
+      var sy = sysInfo[idx];
+      if (!sy) return '';
+      var cnt = 0;
+      S.activeIntel.forEach(function (e) {
+        if (e && e.inRange && e.watchName === sy.name) cnt++;
+      });
+      return '<button type="button" class="ca-jump-item" role="menuitem" data-ca-jump="' + idx + '">' +
+        '<span class="ca-jump-name">' + esc(sy.name) + '</span>' +
+        (cnt ? '<span class="ca-jump-cnt">' + cnt + ' 个目标</span>' : '') +
+      '</button>';
+    }).join('');
+    jumpMenuEl.innerHTML = html;
+  }
+
+  function openJumpMenu() {
+    if (!jumpMenuEl || !jumpBtnEl) return;
+    renderJumpMenu();
+    jumpMenuEl.hidden = false;
+    jumpBtnEl.setAttribute('aria-expanded', 'true');
+    var r = jumpBtnEl.getBoundingClientRect();
+    var mw = jumpMenuEl.offsetWidth || 180;
+    var mh = jumpMenuEl.offsetHeight || 180;
+    var left = r.right + 8;
+    if (left + mw > window.innerWidth - 8) left = Math.max(8, r.left - mw - 8);
+    var top = r.top;
+    if (top + mh > window.innerHeight - 8) top = Math.max(8, window.innerHeight - mh - 8);
+    jumpMenuEl.style.left = Math.round(left) + 'px';
+    jumpMenuEl.style.top = Math.round(top) + 'px';
+  }
+
+  function syncWatchJumpButton() {
+    if (!jumpBtnEl) return;
+    var list = S.watchSystems.filter(function (idx) { return !!sysInfo[idx]; });
+    jumpBtnEl.hidden = !list.length;
+    jumpBtnEl.classList.toggle('has-many', list.length > 1);
+    jumpBtnEl.title = list.length > 1 ? '回到预警星系（' + list.length + ' 个，点击选择）' : '回到预警星系';
+    if (!list.length) hideJumpMenu();
+    else if (jumpMenuEl && !jumpMenuEl.hidden) renderJumpMenu();
+  }
+
+  function goWatchSystem() {
+    var list = S.watchSystems.filter(function (idx) { return !!sysInfo[idx]; });
+    if (!list.length) { showCtxToast('请先添加预警星系'); return; }
+    if (list.length === 1) {
+      hideJumpMenu();
+      locateSystem(sysInfo[list[0]].name);
+      return;
+    }
+    if (jumpMenuEl && !jumpMenuEl.hidden) hideJumpMenu();
+    else openJumpMenu();
+  }
+
+  function setupWatchJump() {
+    if (jumpBtnEl) return;
+    var zoom = document.querySelector('.zoom');
+    if (!zoom) return;
+    jumpBtnEl = document.createElement('button');
+    jumpBtnEl.type = 'button';
+    jumpBtnEl.id = 'caGoWatch';
+    jumpBtnEl.className = 'ca-go-watch';
+    jumpBtnEl.hidden = true;
+    jumpBtnEl.title = '回到预警星系';
+    jumpBtnEl.setAttribute('aria-label', '回到预警星系');
+    jumpBtnEl.setAttribute('aria-haspopup', 'menu');
+    jumpBtnEl.setAttribute('aria-expanded', 'false');
+    jumpBtnEl.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="4.2"/><circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none"/><path d="M8 1v2.2M8 12.8V15M1 8h2.2M12.8 8H15"/></svg><span class="ca-go-l">预警</span>';
+    var zme = $('zme');
+    if (zme && zme.parentNode === zoom) zoom.insertBefore(jumpBtnEl, zme);
+    else zoom.appendChild(jumpBtnEl);
+
+    jumpMenuEl = document.createElement('div');
+    jumpMenuEl.id = 'caJumpMenu';
+    jumpMenuEl.className = 'ca-jump-menu';
+    jumpMenuEl.setAttribute('role', 'menu');
+    jumpMenuEl.hidden = true;
+    document.body.appendChild(jumpMenuEl);
+
+    jumpBtnEl.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      goWatchSystem();
+    });
+    jumpMenuEl.addEventListener('click', function (ev) {
+      var item = ev.target.closest ? ev.target.closest('[data-ca-jump]') : null;
+      if (!item) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      var idx = Number(item.getAttribute('data-ca-jump'));
+      var sy = sysInfo[idx];
+      hideJumpMenu();
+      if (sy) locateSystem(sy.name);
+    });
+    document.addEventListener('click', function (ev) {
+      if (!jumpMenuEl || jumpMenuEl.hidden) return;
+      if (jumpMenuEl.contains(ev.target) || (jumpBtnEl && (ev.target === jumpBtnEl || jumpBtnEl.contains(ev.target)))) return;
+      hideJumpMenu();
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && jumpMenuEl && !jumpMenuEl.hidden) {
+        hideJumpMenu();
+        ev.stopPropagation();
+      }
+    });
+    window.addEventListener('resize', hideJumpMenu);
+    syncWatchJumpButton();
   }
 
   function renderSysChips() {
+    syncWatchJumpButton();
     var box = $('caSysChips');
     var rangeEl = $('caRange');
     if (rangeEl) rangeEl.value = String(S.watchRange);
@@ -1242,7 +1574,7 @@
           (e.count ? '<span class="ca-cnt">' + esc(e.count) + ' 人</span>' : '') +
           (e.nv ? '<span class="ca-nv">未探明</span>' : '') +
         '</div>' +
-        '<div class="ca-target-sub">' + esc(e.pilot || '—') + (e.ship && e.ship !== '未探明' ? ' · ' + esc(e.ship) : '') + '</div>' +
+        '<div class="ca-target-sub">敌对 ID：' + esc(e.pilot || '—') + (e.ship && e.ship !== '未探明' ? ' · ' + esc(e.ship) : '') + '</div>' +
         '<div class="ca-target-meta">' + esc(fmtClock(new Date(e.ts))) + ' · ' + esc(chName) + '</div>' +
       '</div>';
     }).join('');
@@ -1417,9 +1749,16 @@
       btn.setAttribute('role', 'menuitem');
       btn.setAttribute('data-ctx', 'chatalert');
       btn.textContent = '设为预警星系';
-      var rangeBtn = $('ctxRange');
-      if (rangeBtn && rangeBtn.parentNode === sysBox) sysBox.insertBefore(btn, rangeBtn.nextSibling);
-      else sysBox.appendChild(btn);
+      var titleEl = $('ctxTitle');
+      if (titleEl && titleEl.parentNode === sysBox) sysBox.insertBefore(btn, titleEl.nextSibling);
+      else sysBox.insertBefore(btn, sysBox.firstChild);
+    } else {
+      // 确保「设为预警星系」始终位于右键菜单最上方（星系标题下方第一项）。
+      var hostBox = btn.parentNode;
+      var headEl = $('ctxTitle');
+      if (hostBox && hostBox.id === 'ctxSys' && headEl && headEl.parentNode === hostBox && btn.previousElementSibling !== headEl) {
+        hostBox.insertBefore(btn, headEl.nextSibling);
+      }
     }
     if (!btn.dataset.caBound) {
       btn.dataset.caBound = '1';
@@ -1540,6 +1879,9 @@
     if (!grid) return;
     var groups = grid.querySelectorAll('.sn-group');
     var host = groups[groups.length - 1] || grid;
+    // 固定放在「设置」按钮左侧；地图脚本重建侧栏后会再次通过 MutationObserver 挂回。
+    var lookBtn = nav.querySelector('[data-card="look"]');
+    if (lookBtn && lookBtn.parentNode) host = lookBtn.parentNode;
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'sn';
@@ -1553,7 +1895,8 @@
       ev.stopPropagation();
       openAlertCard();
     });
-    host.appendChild(btn);
+    if (lookBtn && lookBtn.parentNode) host.insertBefore(btn, lookBtn);
+    else host.appendChild(btn);
   }
   function watchNav() {
     ensureNavButton();
@@ -1727,6 +2070,10 @@
       redEl.addEventListener('input', function () {
         S.settings.redSec = clamp(parseInt(redEl.value, 10) || 60, 30, 300);
         if ($('caRedVal')) $('caRedVal').textContent = S.settings.redSec + ' 秒';
+        var ttlMs = S.settings.redSec * 1000;
+        S.activeIntel.forEach(function (e, idx) { e.until = e.ts + ttlMs; armIntelExpiry(e, idx); });
+        if (hasMapRings()) wakeRings();
+        scheduleUI();
         savePrefs();
       });
     }
@@ -1778,6 +2125,7 @@
     renderAll();
     watchNav();
     setupCtxMenu();
+    setupWatchJump();
     mountReminderSettings();
     if (S.watchSystems.length) wakeRings();
     restoreChatFromDB();

@@ -612,3 +612,126 @@
 @media (max-width: 860px) {
   .ca-toast { bottom: 86px; max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
 }
+/* ---------- 地图左侧：回到预警星系按钮与弹出菜单 ---------- */
+.zoom .ca-go-watch {
+  height: auto; min-height: 30px; padding: 3px 4px 2px;
+  color: #43ff8a !important; border-color: #4d9a6c !important;
+}
+.zoom .ca-go-watch[hidden] { display: none !important; }
+.zoom .ca-go-watch svg { display: block; margin: 0 auto; filter: drop-shadow(0 0 4px rgba(43, 255, 138, .6)); }
+.zoom .ca-go-watch .ca-go-l {
+  display: block; margin-top: 1px; font-size: calc(9px * var(--fz));
+  line-height: 1.05; letter-spacing: .04em;
+}
+.zoom .ca-go-watch.has-many { box-shadow: inset 0 0 0 1px rgba(43, 255, 138, .35); }
+.ca-jump-menu {
+  position: fixed; z-index: 60; min-width: 158px; max-width: 240px;
+  max-height: min(330px, 70vh); overflow: auto; padding: 5px;
+  border: 1px solid #2f6a45; border-radius: 8px;
+  background: linear-gradient(180deg, #081109, #040805);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .65), 0 0 18px rgba(43, 255, 138, .16);
+  font-family: var(--mono, "Consolas", monospace);
+}
+.ca-jump-menu[hidden] { display: none !important; }
+.ca-jump-head {
+  padding: 4px 8px 6px; color: #6cc28d; font-size: calc(10px * var(--fz));
+  letter-spacing: .14em; white-space: nowrap;
+}
+.ca-jump-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; padding: 7px 9px; border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: #c9ffdc; font: inherit;
+  font-size: calc(12px * var(--fz)); text-align: left; cursor: pointer;
+}
+.ca-jump-item:hover, .ca-jump-item:focus-visible {
+  background: #2bff8a; color: #03150a; border-color: #2bff8a; outline: none;
+}
+.ca-jump-name { font-weight: 700; letter-spacing: .04em; }
+.ca-jump-cnt { color: #ff8074; font-size: calc(10px * var(--fz)); white-space: nowrap; }
+.ca-jump-item:hover .ca-jump-cnt, .ca-jump-item:focus-visible .ca-jump-cnt { color: #5a1a12; }
+
+/* 预警频道可折叠 */
+.ca-chan-sec > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  font-size: calc(12px * var(--fz));
+  font-weight: 700;
+  color: #a6ffcb;
+  letter-spacing: .06em;
+  text-shadow: 0 0 8px rgba(43, 255, 138, .22);
+}
+.ca-chan-sec > summary::-webkit-details-marker { display: none; }
+.ca-chan-sec > summary::before { content: "▸"; color: #4d9a6c; font-weight: 400; }
+.ca-chan-sec[open] > summary::before { content: "▾"; }
+.ca-chan-sec > summary .ca-hint {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: calc(11.5px * var(--fz));
+  letter-spacing: 0;
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+/* 选择文件夹可折叠 */
+.ca-folder-fold { min-width: 0; }
+.ca-folder-fold > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  font-size: calc(12px * var(--fz));
+  font-weight: 700;
+  color: #a6ffcb;
+  letter-spacing: .06em;
+  text-shadow: 0 0 8px rgba(43, 255, 138, .22);
+}
+.ca-folder-fold > summary::-webkit-details-marker { display: none; }
+.ca-folder-fold > summary::before { content: "▸"; color: #4d9a6c; font-weight: 400; }
+.ca-folder-fold[open] > summary::before { content: "▾"; }
+.ca-folder-fold > summary .ca-hint {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: calc(11.5px * var(--fz));
+  letter-spacing: 0;
+  text-shadow: none;
+  white-space: nowrap;
+}
+.ca-folder-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* 预警星系：输入+添加一行，跳数另起一行 */
+.ca-sys-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#caRange {
+  width: 100%;
+}
+
+/* 预警星系标签使用虫洞链主题色 */
+.ca-chip {
+  border-color: color-mix(in srgb, var(--chain, #e0a040) 55%, transparent) !important;
+  background: color-mix(in srgb, var(--chain, #e0a040) 12%, transparent) !important;
+}
+.ca-body .ca-chip button {
+  color: var(--chain, #e0a040) !important;
+}
+.ca-body .ca-chip .ca-chip-x {
+  border-left-color: color-mix(in srgb, var(--chain, #e0a040) 45%, transparent) !important;
+  color: color-mix(in srgb, var(--chain, #e0a040) 78%, var(--ink)) !important;
+}
+.ca-body .ca-chip .ca-chip-go:hover {
+  background: var(--chain, #e0a040) !important;
+  color: #160d02 !important;
+}

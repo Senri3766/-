@@ -213,6 +213,167 @@ details{margin-top:4px}
 summary{cursor:pointer; color:var(--pb); font-family:var(--mono); font-size:var(--fs-body); letter-spacing:.08em; padding:2px 0}
 summary:hover{color:var(--pb-2)}
 summary::marker{color:var(--pb-3)}
+
+/* =====================================================================
+ *  OPTION BUTTON PALETTE · SCHEME A（与地图页相同的「彩边淡底」方案）
+ *  每个交互选项分配一个现有调色板颜色：淡色底 + 彩色描边 + 左侧色条
+ * ===================================================================== */
+:root{
+  --good:#5fae7b; --data:#6ea8dc; --make:#6fd0c8; --amber:#d39a45; --alarm:#d94840;
+  --hot:#e0884f; --chain:#e0a040; --thera:#b08ad8; --bad:#e0675c; --friend:#62aaff;
+  --turnur:#58b39f; --inc:#8fc24a;
+}
+/* 顶部跳转按钮：本地预警=红，星系预警=蓝 */
+.alert-link,.map-link{
+  --lc:var(--good);
+  color:color-mix(in srgb,var(--lc) 76%,#c9ffdc);
+  background:color-mix(in srgb,var(--lc) 7%,transparent);
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent);
+  text-shadow:none; font-weight:700;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+.alert-link{--lc:var(--alarm)}
+.map-link{--lc:var(--data)}
+.alert-link:hover,.map-link:hover{
+  filter:none; color:#f2fff7;
+  background:color-mix(in srgb,var(--lc) 15%,#06100a);
+  border-color:var(--lc);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 45%,transparent);
+}
+/* 普通按钮：解析并统计=绿(选中态)，清空=橙 */
+button{
+  --lc:var(--data);
+  color:color-mix(in srgb,var(--lc) 76%,#c9ffdc);
+  background:color-mix(in srgb,var(--lc) 7%,transparent);
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent);
+  text-shadow:none; font-weight:600;
+  padding-left:18px; padding-right:16px;
+}
+button:hover{
+  border-color:var(--lc); color:#f2fff7;
+  background:color-mix(in srgb,var(--lc) 15%,#06100a);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 45%,transparent);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+button:active{filter:brightness(.92)}
+#btnClear{--lc:var(--hot)}
+button.primary{
+  --lc:var(--good);
+  color:#f2fff7; font-weight:800;
+  background:color-mix(in srgb,var(--lc) 20%,#06100a);
+  border:1px solid color-mix(in srgb,var(--lc) 68%,#0e2116);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 55%,transparent);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 14px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+button.primary:hover{
+  color:#f2fff7;
+  background:color-mix(in srgb,var(--lc) 24%,#06100a);
+  border-color:var(--lc);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 16px color-mix(in srgb,var(--lc) 18%,transparent);
+}
+/* 日期下拉：蓝色描边淡底 */
+select{
+  --lc:var(--data);
+  color:color-mix(in srgb,var(--lc) 76%,#c9ffdc);
+  background:color-mix(in srgb,var(--lc) 7%,#030704);
+  border:1px solid color-mix(in srgb,var(--lc) 28%,#0e2116);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent);
+  padding-left:14px;
+}
+select:hover{
+  border-color:color-mix(in srgb,var(--lc) 55%,#0e2116);
+  background:color-mix(in srgb,var(--lc) 12%,#06100a);
+}
+select:focus{
+  border-color:var(--lc);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 0 2px color-mix(in srgb,var(--lc) 16%,transparent),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+option{background:#06100a; color:#c9ffdc}
+/* 勾选项/开关外框：排除玩家捐助=紫，垃圾估价=琥珀 */
+.toggle{
+  --lc:var(--thera);
+  display:inline-flex; align-items:center; gap:8px;
+  padding:6px 12px 6px 14px;
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116);
+  border-radius:7px;
+  background:color-mix(in srgb,var(--lc) 7%,transparent);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent);
+  color:color-mix(in srgb,var(--lc) 76%,#c9ffdc);
+  text-shadow:none;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+.toolbar > label.toggle{--lc:var(--thera); color:color-mix(in srgb,var(--lc) 76%,#c9ffdc)}
+.toggle:has(.switch){--lc:var(--amber)}
+.toggle:hover{
+  color:#f2fff7;
+  background:color-mix(in srgb,var(--lc) 15%,#06100a);
+  border-color:var(--lc);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+.toggle:has(input:checked){
+  color:#f2fff7; font-weight:700;
+  background:color-mix(in srgb,var(--lc) 20%,#06100a);
+  border-color:color-mix(in srgb,var(--lc) 68%,#0e2116);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 55%,transparent);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 14px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+.toggle input:not(.switch){accent-color:var(--lc)}
+/* 工业拨动开关：未选中淡琥珀描边，选中彩边淡底 + 高亮滑块 */
+.switch{
+  background:color-mix(in srgb,var(--lc) 7%,#030704);
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116);
+  box-shadow:inset 2px 0 0 color-mix(in srgb,var(--lc) 40%,transparent);
+}
+.switch::after{
+  background:color-mix(in srgb,var(--lc) 35%,#2c6045);
+  border:1px solid color-mix(in srgb,var(--lc) 25%,#000);
+  box-shadow:inset 0 1px 0 rgba(235,255,244,.25);
+}
+.switch:checked{
+  background:color-mix(in srgb,var(--lc) 20%,#06100a);
+  border-color:color-mix(in srgb,var(--lc) 68%,#0e2116);
+  box-shadow:inset 2px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+.switch:checked::after{
+  left:31px;
+  background:var(--lc);
+  border-color:color-mix(in srgb,var(--lc) 70%,#fff);
+  box-shadow:0 0 10px color-mix(in srgb,var(--lc) 55%,transparent);
+}
+/* 查看当日全部交易明细：青色淡底彩边 */
+summary{
+  --lc:var(--make);
+  display:inline-flex; align-items:center; gap:8px;
+  padding:6px 13px 6px 14px;
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116);
+  border-radius:7px;
+  background:color-mix(in srgb,var(--lc) 7%,transparent);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent);
+  color:color-mix(in srgb,var(--lc) 76%,#c9ffdc);
+  font-weight:600; letter-spacing:.04em;
+  list-style:none; text-shadow:none; user-select:none;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+summary::-webkit-details-marker{display:none}
+summary::marker{content:""}
+summary::before{content:"▸"; color:var(--lc); font-size:11px; line-height:1; text-shadow:0 0 6px color-mix(in srgb,var(--lc) 60%,transparent)}
+details[open]>summary::before{content:"▾"}
+summary:hover{
+  color:#f2fff7;
+  background:color-mix(in srgb,var(--lc) 15%,#06100a);
+  border-color:var(--lc);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+details[open]>summary{
+  color:#f2fff7; font-weight:700;
+  background:color-mix(in srgb,var(--lc) 20%,#06100a);
+  border-color:color-mix(in srgb,var(--lc) 68%,#0e2116);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 55%,transparent);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 14px color-mix(in srgb,var(--lc) 14%,transparent);
+}
 </style>
 </head>
 <body>

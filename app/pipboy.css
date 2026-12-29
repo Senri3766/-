@@ -144,3 +144,92 @@ html[data-cvd]{--good:#4aa3ff !important;--bad:#ff6257 !important;--bad-text:#ff
     order:0;flex:1 1 140px;min-width:120px;max-width:none;width:auto;
   }
 }
+
+/* 左侧图例 / 数据来源：无外框、小一号字号、暗色 */
+#legendCard,
+details.card[data-key="source"]{
+  background:transparent !important;
+  border:0 !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+  overflow:visible !important;
+  margin:0 !important;
+}
+#legendCard>summary,
+#legendCard[open]>summary,
+#legendCard:not([open])>summary,
+details.card[data-key="source"]>summary,
+details.card[data-key="source"][open]>summary,
+details.card[data-key="source"]:not([open])>summary{
+  position:static !important;
+  min-height:0 !important;
+  padding:4px 2px !important;
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+  color:var(--dim) !important;
+}
+#legendCard>summary .card-title,
+#legendCard>summary .card-sum,
+details.card[data-key="source"]>summary .card-title{
+  font-family:var(--mono) !important;
+  font-size:calc(11px * var(--fz)) !important;
+  font-weight:600 !important;
+  letter-spacing:.06em !important;
+  color:var(--dim) !important;
+  text-shadow:none !important;
+}
+#legendCard>summary::after,
+details.card[data-key="source"]>summary::after{opacity:.55}
+#legendCard>.card-body,
+details.card[data-key="source"]>.card-body{
+  padding:2px 2px 8px !important;
+  gap:6px !important;
+  font-size:calc(11px * var(--fz)) !important;
+  line-height:1.45 !important;
+  color:var(--dim) !important;
+}
+#legendCard h3{
+  margin:4px 0 0 !important;
+  padding-top:6px !important;
+  border-top:1px solid color-mix(in srgb,var(--dim) 22%,transparent) !important;
+  font-size:calc(10.5px * var(--fz)) !important;
+  font-weight:600 !important;
+  color:var(--dim) !important;
+  letter-spacing:.08em !important;
+  text-shadow:none !important;
+}
+#legendCard .legend-rows{
+  gap:2px !important;
+  font-size:calc(11px * var(--fz)) !important;
+}
+#legendCard .legend-row,
+#legendCard .lg-tg{
+  gap:7px !important;
+  padding:1px 0 !important;
+  font-size:calc(11px * var(--fz)) !important;
+  color:var(--dim) !important;
+}
+#legendCard .legend-row .lg-name{
+  color:var(--dim) !important;
+  text-shadow:none !important;
+}
+#legendCard .legend-row:hover .lg-name,
+#legendCard .legend-row:focus-visible .lg-name{
+  color:var(--muted) !important;
+}
+#legendCard .legend-row .ct{
+  color:color-mix(in srgb,var(--dim) 80%,#050c07) !important;
+  font-size:calc(10.5px * var(--fz)) !important;
+}
+#legendCard .legend-row .sw{
+  width:9px !important;
+  height:9px !important;
+  opacity:.8;
+}
+details.card[data-key="source"] #source,
+#source{
+  font-size:calc(11px * var(--fz)) !important;
+  line-height:1.5 !important;
+  color:var(--dim) !important;
+}

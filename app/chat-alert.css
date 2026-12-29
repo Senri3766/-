@@ -348,21 +348,16 @@
 .ca-target-meta { font-size: calc(10.5px * var(--fz)); color: var(--dim); }
 
 .ca-feed-wrap { border-top: 1px solid var(--line-soft); padding-top: 8px; }
-.ca-feed-wrap > summary {
+.ca-feed-wrap > .ca-feed-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  cursor: pointer;
-  list-style: none;
   font-size: calc(12px * var(--fz));
   color: var(--muted);
   user-select: none;
 }
-.ca-feed-wrap > summary::-webkit-details-marker { display: none; }
-.ca-feed-wrap > summary::before { content: "▸ "; color: #4d9a6c; }
-.ca-feed-wrap[open] > summary::before { content: "▾ "; }
-.ca-feed-wrap > summary #caFeedCnt { color: var(--dim); font-size: calc(11px * var(--fz)); }
+.ca-feed-wrap > .ca-feed-head #caFeedCnt { color: var(--dim); font-size: calc(11px * var(--fz)); }
 .ca-feed { margin-top: 6px; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .ca-feed-item {
   display: flex;
@@ -559,6 +554,64 @@
 #ctx #ctxChatAlert.ca-ctx-watched {
   color: #8ff0b5;
 }
+
+/* 右键菜单：预警星系蓝点（与起点圆点同尺寸）、途经黄点 */
+#ctx #ctxChatAlert {
+  gap: 5px !important;
+}
+#ctx #ctxChatAlert::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--data, #6ea8dc);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--data, #6ea8dc) 60%, transparent);
+}
+#ctx .end-tag.stop::before {
+  background: var(--amber, #d39a45) !important;
+}
+
+/* 右键菜单：设为起点 / 设为目的地 / 添加为途经点 的彩色圆点 */
+#ctx #ctxSys [data-ctx="start"],
+#ctx #ctxSys [data-ctx="goal"],
+#ctx #ctxSys [data-ctx="stop"] {
+  gap: 5px !important;
+}
+#ctx #ctxSys [data-ctx="start"]::before,
+#ctx #ctxSys [data-ctx="goal"]::before,
+#ctx #ctxSys [data-ctx="stop"]::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+}
+#ctx #ctxSys [data-ctx="start"]::before { background: var(--good, #5fae7b); }
+#ctx #ctxSys [data-ctx="goal"]::before { background: var(--bad, #e0675c); }
+#ctx #ctxSys [data-ctx="stop"]::before { background: var(--amber, #d39a45); }
+
+/* 右侧星系卡片：与右键菜单一致的操作圆点与文案 */
+#info .actions button[data-act="start"],
+#info .actions button[data-act="goal"],
+#info .actions button[data-act="stop"] {
+  gap: 5px !important;
+}
+#info .actions button[data-act="start"]::before,
+#info .actions button[data-act="goal"]::before,
+#info .actions button[data-act="stop"]::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+}
+#info .actions button[data-act="start"]::before { background: var(--good, #5fae7b); }
+#info .actions button[data-act="goal"]::before { background: var(--bad, #e0675c); }
+#info .actions button[data-act="stop"]::before { background: var(--amber, #d39a45); }
 
 /* 移入「设置」卡片后的提醒设置：与设置模块原有分区保持一致 */
 #lookPop .ca-reminder.ca-sec {

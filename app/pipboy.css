@@ -34,9 +34,11 @@ html[data-cvd]{--good:#4aa3ff !important;--bad:#ff6257 !important;--bad-text:#ff
 .modes .mode[data-mode="coal"]{--lc:var(--make)}
 .modes .mode[data-mode="k7"]{--lc:var(--hot)}
 .modes .mode[data-mode="k90"]{--lc:var(--amber)}
+.modes .mode[data-mode="k1"]{--lc:var(--bad)}
 .modes .mode[data-mode="h"]{--lc:var(--alarm)}
 .layers .layer[data-layer="gatecamp"]{--lc:var(--alarm)}
 .layers .layer[data-layer="kills"]{--lc:var(--bad)}
+.layers .layer[data-layer="beacon"]{--lc:var(--data)}
 .layers .layer[data-layer="thera"]{--lc:var(--thera)}
 .layers .layer[data-layer="turnur"]{--lc:var(--turnur)}
 .layers .layer[data-layer="inc"]{--lc:var(--inc)}
@@ -217,6 +219,69 @@ details.card[data-key="source"]>.card-body{
 #legendCard .legend-row:hover .lg-name,
 #legendCard .legend-row:focus-visible .lg-name{
   color:var(--muted) !important;
+}
+#legendCard > summary .card-title{
+  color:#ffd666 !important;
+  font-weight:700 !important;
+  text-shadow:0 0 6px rgba(255,214,102,0.35) !important;
+}
+
+.map-hover-tip{
+  position:absolute;
+  z-index:80;
+  pointer-events:none;
+  min-width:190px;
+  max-width:min(320px,calc(100% - 16px));
+  padding:7px 10px;
+  border:1px solid var(--line2);
+  border-radius:4px;
+  background:color-mix(in srgb,var(--bg2) 96%,transparent);
+  box-shadow:0 6px 18px rgba(0,0,0,calc(0.45 * var(--sh)));
+  color:var(--ink);
+  font-size:calc(12px * var(--fz));
+  line-height:1.45;
+  white-space:nowrap;
+}
+.map-hover-tip .mht-name{
+  display:flex;
+  align-items:baseline;
+  gap:6px;
+  font-weight:700;
+  color:var(--ink);
+}
+.map-hover-tip .mht-where{
+  margin:1px 0 5px;
+  font-size:calc(11px * var(--fz));
+  color:var(--muted);
+}
+.map-hover-tip .mht-meta{
+  margin-top:3px;
+  padding-top:4px;
+  border-top:1px solid var(--line);
+}
+.map-hover-tip .mht-row{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:14px;
+  color:var(--muted);
+}
+.map-hover-tip .mht-row + .mht-row{
+  margin-top:1px;
+}
+.map-hover-tip .mht-sov{
+  max-width:195px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  color:var(--ink);
+  font-weight:600;
+  text-align:right;
+}
+.map-hover-tip .mht-v{
+  color:#ffd666;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  text-align:right;
 }
 #legendCard .legend-row .ct{
   color:color-mix(in srgb,var(--dim) 80%,#050c07) !important;

@@ -103,18 +103,31 @@
 
   var SHIP_NAME_SET = new Set();
   function loadShipSet() {
+    var added = false;
+    function addName(v) {
+      if (typeof v !== 'string') return;
+      v = v.trim().toLowerCase();
+      if (v && v.length > 1 && v !== '0') SHIP_NAME_SET.add(v);
+    }
     var sh = window.WC_SHIPS;
-    if (!sh || !Array.isArray(sh.t)) return false;
-    for (var i = 0; i < sh.t.length; i++) {
-      var row = sh.t[i];
-      for (var j = 2; j < row.length; j++) {
-        if (typeof row[j] === 'string') {
-          var v = row[j].trim().toLowerCase();
-          if (v && v.length > 1 && v !== '0') SHIP_NAME_SET.add(v);
-        }
+    if (sh && Array.isArray(sh.t)) {
+      added = true;
+      for (var i = 0; i < sh.t.length; i++) {
+        var row = sh.t[i];
+        for (var j = 2; j < row.length; j++) addName(row[j]);
       }
     }
-    return true;
+    // 中文船名单独在 WC_SHIPS_ZH 中（如 "圣卒级"），且日志里常省略“级”字（如 "圣卒"）
+    var zh = window.WC_SHIPS_ZH;
+    if (zh && typeof zh === 'object') {
+      added = true;
+      Object.keys(zh).forEach(function (k) {
+        var v = zh[k];
+        addName(v);
+        if (typeof v === 'string' && /级$/.test(v.trim())) addName(v.trim().replace(/级$/, ''));
+      });
+    }
+    return added;
   }
 
   /* ============================================================
@@ -208,7 +221,12 @@
       lastFile: '',
       knownOld: new Set(),
       connectedAt: 0,
-      sinceByChannel: new Map()
+      sinceByChannel: new Map(),
+      // 每个频道当前锁定的活跃日志文件（防止多个角色/会话的重复日志来回切换造成干扰）
+      activeFileByChannel: new Map(),
+      visBound: false,
+      scanWorker: null,
+      workerUrl: ''
     }
   };
 
@@ -284,7 +302,7 @@
   }
 
   function parseIntelPayload(rawContent) {
-    var s = String(rawContent == null ? '' : rawContent).replace(/<[^>]+>/g, ' ');
+    var s = String(rawContent == null ? '' : rawContent).replace(/<[^>]+>/g, ' ').replace(/[\/／|｜]/g, ' ');
     s = s.replace(/\s+/g, ' ').trim();
     if (!s || /频道更换为|频道置顶信息|频道公告|Channel changed to|Channel MOTD/i.test(s)) return null;
     // 保留带标记的原始 token（如 39P-1J*）用于区分星系与敌对 ID；后续解析使用去掉星号的 token。
@@ -440,8 +458,73 @@
     return { kind: 'intel', sysIdx: sysIdx, pilot: pilot, ship: ship, nv: false, count: count };
   }
 
+  // 一条消息里同时报多个敌对 ID：通常用 2 个及以上空格分隔，
+  // 例如 "39P-1J*  AMCFish  Apple Juice X  Armalin Riraille nv"。
+  // 单个空格不能作为分隔（玩家名本身可能带空格），所以只有多空格分段且含独立星系段时才拆成多条目标。
+  function parseIntelMulti(rawContent) {
+    var raw = String(rawContent == null ? '' : rawContent).replace(/<[^>]+>/g, ' ').trim();
+    if (!raw || !/\s{2,}/.test(raw)) return null;
+    var segs = raw.split(/\s{2,}/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (segs.length < 2) return null;
+    var sysIdx = -1, sysSegPos = -1;
+    for (var i = 0; i < segs.length; i++) {
+      var gi = parseGalaxyOnly(segs[i]);
+      if (gi < 0) continue;
+      var tk = segs[i].split(/\s+/), extra = false;
+      for (var t = 0; t < tk.length; t++) {
+        var c = tk[t].replace(STRIP_PUNCT, '');
+        if (!c) continue;
+        if (resolveSys(c) === gi) continue;
+        if (COUNT_RE.test(c) && resolveSys(c) < 0) continue;
+        extra = true;
+        break;
+      }
+      if (!extra) { sysIdx = gi; sysSegPos = i; break; }
+    }
+    if (sysIdx < 0) return null;
+    var globalNv = false, globalCount = '';
+    var ids = [];
+    for (var j = 0; j < segs.length; j++) {
+      var seg = segs[j];
+      if (j === sysSegPos) {
+        var st = seg.split(/\s+/);
+        for (var s1 = 0; s1 < st.length; s1++) {
+          var sc = st[s1].replace(STRIP_PUNCT, '');
+          var cm = sc.match(COUNT_RE);
+          if (cm && resolveSys(sc) < 0 && !globalCount) globalCount = cm[1] + (cm[2] || '');
+        }
+        continue;
+      }
+      var ws = seg.split(/\s+/), kept = [];
+      for (var w = 0; w < ws.length; w++) {
+        if (INTEL_CMD_NV.indexOf(ws[w].toLowerCase()) >= 0) { globalNv = true; continue; }
+        kept.push(ws[w]);
+      }
+      var cleanSeg = kept.join(' ').trim();
+      if (!cleanSeg) continue;
+      var cm2 = cleanSeg.match(COUNT_RE);
+      if (cm2 && resolveSys(cleanSeg) < 0) {
+        if (!globalCount) globalCount = cm2[1] + (cm2[2] || '');
+        continue;
+      }
+      ids.push(cleanSeg);
+    }
+    if (ids.length < 2) return null;
+    var sysName = sysInfo[sysIdx].name;
+    var out = [];
+    for (var k = 0; k < ids.length; k++) {
+      var p = parseIntelPayload(sysName + '* ' + ids[k] + (globalNv ? ' nv' : ''));
+      if (!p || p.kind !== 'intel' || !p.pilot || p.pilot === '—') continue;
+      p.sysIdx = sysIdx;
+      if (globalNv) { p.nv = true; p.ship = '未探明'; }
+      if (!p.count && globalCount) p.count = globalCount;
+      out.push(p);
+    }
+    return out.length >= 2 ? out : null;
+  }
+
   function extractIntelTokens(rawContent) {
-    var s = String(rawContent == null ? '' : rawContent).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    var s = String(rawContent == null ? '' : rawContent).replace(/<[^>]+>/g, ' ').replace(/[\/／|｜]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!s) return null;
     var rawTokens = s.split(' ').filter(function (v) { return v.replace(/[*＊★☆]/g, '') !== ''; });
     var tokens = rawTokens.map(function (v) { return v.replace(/[*＊★☆]/g, ''); });
@@ -497,6 +580,10 @@
   function ctxOf(meta) { return String((meta && (meta.ctxKey || meta.file)) || 'default'); }
   function speakerCtxKey(meta) { return ctxOf(meta) + '\u0001' + String((meta && meta.speaker) || ''); }
 
+  function intelKey(sysIdx, pilot) {
+    return String(sysIdx) + '\u0001' + pilotKey(pilot || '');
+  }
+
   function applyIntelPayload(p, raw, meta) {
     if (!p) return false;
     meta = meta || {};
@@ -505,18 +592,23 @@
       // 带玩家 ID 但没有星系的 clr：优先按当前目标里的玩家 ID 反查所在星系。
       if (p.kind === 'clr' && p.pilot) {
         var pk = pilotKey(p.pilot), hit = null;
-        S.activeIntel.forEach(function (e, idx) {
-          if (hit == null && pilotKey(e.pilot) === pk) hit = idx;
+        S.activeIntel.forEach(function (e) {
+          if (hit == null && e && pilotKey(e.pilot) === pk) hit = e.sysIdx;
         });
         if (hit != null) sysIdx = hit;
       }
       if (sysIdx == null) {
         // 无星系的后续消息 / 单独 clr：先找同一发言人，再找同一频道，最后才回退到全局。
         var sk = speakerCtxKey(meta), fk = ctxOf(meta);
+        var activeSysList = [];
+        var activeSysSet = new Set();
+        S.activeIntel.forEach(function (e) {
+          if (e && e.sysIdx != null && !activeSysSet.has(e.sysIdx)) { activeSysSet.add(e.sysIdx); activeSysList.push(e.sysIdx); }
+        });
         if (meta.speaker && S.lastIntelByCtx.has(sk)) sysIdx = S.lastIntelByCtx.get(sk);
         else if (S.lastIntelByFile.has(fk)) sysIdx = S.lastIntelByFile.get(fk);
-        else if (S.lastIntelSys != null && (S.activeIntel.size <= 1 || S.activeIntel.has(S.lastIntelSys))) sysIdx = S.lastIntelSys;
-        else if (S.activeIntel.size === 1) sysIdx = S.activeIntel.keys().next().value;
+        else if (S.lastIntelSys != null && (activeSysList.length <= 1 || activeSysSet.has(S.lastIntelSys))) sysIdx = S.lastIntelSys;
+        else if (activeSysList.length === 1) sysIdx = activeSysList[0];
       }
       if (sysIdx == null) return false;
     }
@@ -524,8 +616,7 @@
       clearIntel(sysIdx, raw, meta, p.pilot || '', p.count || '');
       return true;
     }
-    addIntel(sysIdx, { pilot: p.pilot, ship: p.ship, nv: !!p.nv, count: p.count || '', speaker: meta.speaker || '' }, meta);
-    return true;
+    return addIntel(sysIdx, { pilot: p.pilot, ship: p.ship, nv: !!p.nv, count: p.count || '', speaker: meta.speaker || '' }, meta);
   }
 
   function ingestIntelMessage(raw, meta) {
@@ -569,6 +660,26 @@
     var speaker = line.speaker || '';
     meta.speaker = speaker;
     var key = String(meta.ctxKey || meta.file || 'default') + '\u0001' + speaker;
+    var multi = parseIntelMulti(content);
+    if (multi) {
+      S.pending.delete(key);
+      var multiMeta = Object.assign({}, meta, { deferAlert: true });
+      var entries = [];
+      for (var mi = 0; mi < multi.length; mi++) {
+        var added = applyIntelPayload(multi[mi], raw, multiMeta);
+        if (added && added.sysIdx != null) entries.push(added);
+      }
+      if (entries.length) {
+        var inRange = entries.filter(function (x) { return x.inRange; });
+        if (inRange.length) {
+          wakeRings();
+          triggerAlert(inRange);
+          if (S.settings.autoFollow) locateSystem(inRange[0].sysName);
+        }
+        return true;
+      }
+      return false;
+    }
     var prevGalaxyCtx = getGalaxyCtx(meta);
     var galaxyOnlyIdx = parseGalaxyOnly(content);
     if (galaxyOnlyIdx >= 0 && (galaxyTokenIsStrong(content, galaxyOnlyIdx) || !prevGalaxyCtx || prevGalaxyCtx.idx === galaxyOnlyIdx)) {
@@ -671,12 +782,12 @@
     scheduleUI();
   }
 
-  function armIntelExpiry(entry, sysIdx) {
+  function armIntelExpiry(entry, key) {
     clearTimeout(entry._timer);
     var remain = Math.max(0, (entry.until || Date.now()) - Date.now());
     entry._timer = setTimeout(function () {
-      if (S.activeIntel.get(sysIdx) !== entry) return;
-      S.activeIntel.delete(sysIdx);
+      if (S.activeIntel.get(key) !== entry) return;
+      S.activeIntel.delete(key);
       scheduleUI();
       if (hasMapRings()) wakeRings();
     }, remain + 40);
@@ -686,17 +797,20 @@
     meta = meta || {};
     var s = sysInfo[sysIdx];
     if (!s) return;
-    var old = S.activeIntel.get(sysIdx);
+    var pilot = info.pilot || '—';
+    var key = intelKey(sysIdx, pilot);
+    var old = S.activeIntel.get(key);
     if (old) clearTimeout(old._timer);
     var nowTs = Date.now();
     var ttl = clamp(S.settings.redSec, 30, 300) * 1000;
     var nw = nearestWatchFor(sysIdx);
     var entry = {
       id: ++S.intelSeq,
+      key: key,
       type: 'intel',
       sysIdx: sysIdx,
       sysName: s.name,
-      pilot: info.pilot || '—',
+      pilot: pilot,
       ship: info.ship || '未探明',
       nv: !!info.nv,
       count: info.count || '',
@@ -708,8 +822,8 @@
       watchName: nw ? nw.watchName : '',
       inRange: !!nw
     };
-    S.activeIntel.set(sysIdx, entry);
-    armIntelExpiry(entry, sysIdx);
+    S.activeIntel.set(key, entry);
+    armIntelExpiry(entry, key);
     S.leaveRings.delete(sysIdx);
     S.lastIntelSys = sysIdx;
     S.lastIntelByFile.set(ctxOf(meta), sysIdx);
@@ -718,21 +832,36 @@
     pushFeed(entry);
     if (entry.inRange) {
       wakeRings();
-      triggerAlert(entry);
-      if (S.settings.autoFollow) locateSystem(entry.sysName);
+      if (!meta.deferAlert) {
+        triggerAlert(entry);
+        if (S.settings.autoFollow) locateSystem(entry.sysName);
+      }
     }
     scheduleUI();
+    return entry;
   }
 
   function clearIntel(sysIdx, raw, meta, pilot, count) {
     meta = meta || {};
     var s = sysInfo[sysIdx];
     if (!s) return;
-    var prev = S.activeIntel.get(sysIdx);
-    if (prev) clearTimeout(prev._timer);
+    var all = [];
+    S.activeIntel.forEach(function (e, k) {
+      if (e && e.sysIdx === sysIdx) all.push({ key: k, entry: e });
+    });
+    var targets = all;
+    var pkey = pilot ? pilotKey(pilot) : '';
+    if (pkey) {
+      var matched = all.filter(function (x) { return pilotKey(x.entry.pilot) === pkey; });
+      if (matched.length) targets = matched;
+    }
+    targets.forEach(function (x) {
+      clearTimeout(x.entry._timer);
+      S.activeIntel.delete(x.key);
+    });
+    var prev = targets.length ? targets[targets.length - 1].entry : null;
     var nw = nearestWatchFor(sysIdx);
     var range = nw || (prev && prev.inRange ? { dist: prev.dist, watchName: prev.watchName } : null);
-    S.activeIntel.delete(sysIdx);
     S.leaveRings.delete(sysIdx);
     S.lastIntelSys = sysIdx;
     S.lastIntelByFile.set(ctxOf(meta), sysIdx);
@@ -744,7 +873,7 @@
       cleared: true,
       sysIdx: sysIdx,
       sysName: s.name,
-      pilot: pilot || '',
+      pilot: pilot || (targets.length === 1 && prev ? prev.pilot : ''),
       ship: '',
       count: count || '',
       nv: false,
@@ -771,30 +900,56 @@
   }
 
   function bannerText(e, sev) {
+    var list = Array.isArray(e) ? e : [e];
+    var first = list[0] || {};
     var isLeave = sev === 'leave';
-    var rangeTxt = e.inRange ? (e.dist === 0 ? '预警星系' : '距 ' + e.watchName + ' ' + e.dist + ' 跳') : '范围外';
+    var rangeTxt = first.inRange ? (first.dist === 0 ? '预警星系' : '距 ' + first.watchName + ' ' + first.dist + ' 跳') : '范围外';
+    var counts = [];
+    var ships = [];
+    list.forEach(function (x) {
+      if (x.count && counts.indexOf(x.count) < 0) counts.push(x.count);
+      if (!x.nv && x.ship && ships.indexOf(x.ship) < 0) ships.push(x.ship);
+    });
+    var allNv = list.length > 0 && list.every(function (x) { return !!x.nv; });
+    var countTxt = counts.length ? counts.join(' / ') : '';
+    var title = '<span class="ca-b-sys">' + esc(first.sysName) + '</span><span class="ca-b-dist">' + esc(rangeTxt) + '</span>' +
+      (countTxt && !isLeave ? '<span class="ca-b-cnt">' + esc(countTxt) + ' 人</span>' : '');
+    var ids = list.filter(function (x) { return x.pilot; }).map(function (x) { return pilotLinkHTML(x.pilot); });
+    var idRow = ids.length
+      ? '<div class="ca-b-row"><span class="ca-b-label">敌对 ID：</span><div class="ca-banner-ids">' + ids.join('<span class="ca-b-sep"> · </span>') + '</div></div>'
+      : '';
+    var meta = [];
     if (isLeave) {
-      return {
-        kicker: '目标离开 · 黄色预警',
-        title: '<span class="ca-b-sys">' + esc(e.sysName) + '</span><span class="ca-b-dist">' + esc(rangeTxt) + '</span>',
-        sub: (e.pilot ? pilotLinkHTML(e.pilot) + ' · ' : '') + (e.count ? '人数 ' + esc(e.count) + ' · ' : '') + '已离开 · ' + esc(fmtClock(new Date(e.ts)))
-      };
+      if (countTxt) meta.push('人数 ' + countTxt);
+      meta.push('已离开');
+    } else {
+      if (allNv) meta.push('未探明');
+      else if (ships.length) meta.push(ships.join(' / '));
+      if (countTxt) meta.push('人数 ' + countTxt);
+    }
+    meta.push(fmtClock(new Date(first.ts)));
+    var sub = idRow + '<div class="ca-banner-meta">' + meta.map(esc).join(' · ') + '</div>';
+    if (isLeave) {
+      return { kicker: '目标离开 · 黄色预警', title: title, sub: sub };
     }
     return {
-      kicker: e.nv ? '未探明目标 · 橙色预警' : '敌对活动 · 红色预警',
-      title: '<span class="ca-b-sys">' + esc(e.sysName) + '</span><span class="ca-b-dist">' + esc(rangeTxt) + '</span>' +
-        (e.count ? '<span class="ca-b-cnt">' + esc(e.count) + ' 人</span>' : ''),
-      sub: '敌对 ID：' + pilotLinkHTML(e.pilot || '—') + ' · ' + esc(e.ship) + (e.count ? ' · 人数 ' + esc(e.count) : '') + ' · ' + esc(fmtClock(new Date(e.ts)))
+      kicker: allNv ? '未探明目标 · 橙色预警' : '敌对活动 · 红色预警',
+      title: title,
+      sub: sub
     };
   }
 
   function triggerAlert(e) {
     var banner = $('caBanner');
     if (!banner) return;
-    var isLeave = !!(e.cleared || e.type === 'clr');
-    var sev = isLeave ? 'leave' : (e.nv ? 'warn' : 'danger');
+    var list = Array.isArray(e) ? e : [e];
+    if (!list.length) return;
+    var first = list[0];
+    var isLeave = !!(first.cleared || first.type === 'clr');
+    var anyDanger = list.some(function (x) { return !x.nv && !x.cleared && x.type !== 'clr'; });
+    var sev = isLeave ? 'leave' : (anyDanger ? 'danger' : 'warn');
     var sec = clamp(isLeave ? S.settings.yellowSec : S.settings.redSec, 30, 300);
-    var info = bannerText(e, sev);
+    var info = bannerText(list, sev);
     var k = $('caBannerKicker'), t = $('caBannerTitle'), sub = $('caBannerSub'), bar = $('caBannerBar');
     if (k) k.textContent = info.kicker;
     if (t) t.innerHTML = info.title;
@@ -811,12 +966,21 @@
     }
     void banner.offsetWidth;
     banner.classList.add('show');
-    S.bannerSys = e.sysName;
+    S.bannerSys = first.sysName;
 
     clearTimeout(S.bannerTimer);
     S.bannerTimer = setTimeout(hideBanner, sec * 1000);
     beep(sev);
-    showNotify(e, sev);
+    if (list.length > 1 && !isLeave) {
+      var merged = Object.assign({}, first, {
+        pilot: list.map(function (x) { return x.pilot; }).join(', '),
+        ship: list.every(function (x) { return x.nv; }) ? '未探明' : (list[0].ship || '未探明'),
+        count: list[0].count || ''
+      });
+      showNotify(merged, sev);
+    } else {
+      showNotify(first, sev);
+    }
   }
 
   function hideBanner() {
@@ -996,16 +1160,17 @@
       drawWatchRing(ctx, sx, sy, watchR);
     });
     var drawn = new Set();
-    S.activeIntel.forEach(function (e, idx) {
+    S.activeIntel.forEach(function (e) {
       if (!e) return;
       // 未设置预警星系时不存在“跳数外”概念，不画黄圈
       if (!e.inRange && !S.watchSystems.length) return;
-      var info = sysInfo[idx];
+      var sysIdx = e.sysIdx;
+      var info = sysInfo[sysIdx];
       if (!info) return;
       var sx = info.x * view.k + view.ox, sy = info.y * view.k + view.oy;
       if (sx < -80 || sy < -80 || sx > W + 80 || sy > H + 80) return;
-      drawn.add(idx);
-      var phase = (sec / 1.6 + (idx % 7) * 0.11) % 1;
+      drawn.add(sysIdx);
+      var phase = (sec / 1.6 + (sysIdx % 7) * 0.11) % 1;
       drawRingShape(ctx, sx, sy, e.inRange ? RING_RED : RING_YELLOW, base, phase, 1);
     });
     S.leaveRings.forEach(function (r, idx) {
@@ -1157,20 +1322,48 @@
   function channelWatched(fileName) {
     return S.watchChannels.indexOf(channelFromFileName(fileName)) >= 0;
   }
-  // 同频道可能存在多份历史日志：只取活跃时间（lastModified）距离现在最近的一份
+  // 同频道可能存在多份日志（多个角色/多次会话）：只读取当前最活跃的一份。
+  // 已锁定的文件只要仍与最新活跃文件同步更新，就保持不变，避免两个角色的日志来回抖动。
+  var FILE_SWITCH_SETTLE_MS = 3000;
+  var ACTIVE_FILE_FRESH_MS = 3000;
+  function fileCharId(name) {
+    var base = String(name || '').replace(/\.?txt$/i, '').trim();
+    var i = base.lastIndexOf('_');
+    return i > 0 ? base.slice(i + 1).trim() : '';
+  }
   function pickLatestPerChannel(files) {
-    var best = new Map();
+    var groups = new Map();
     Array.from(files || []).forEach(function (info) {
       if (!info || !info.name) return;
       var ch = channelFromFileName(info.name);
-      var prev = best.get(ch);
-      if (!prev ||
-          info.lastModified > prev.lastModified ||
-          (info.lastModified === prev.lastModified && String(info.name) > String(prev.name))) {
-        best.set(ch, info);
+      var arr = groups.get(ch);
+      if (!arr) { arr = []; groups.set(ch, arr); }
+      arr.push(info);
+    });
+    var best = new Map();
+    groups.forEach(function (arr, ch) {
+      var newest = arr[0];
+      for (var i = 1; i < arr.length; i++) {
+        var x = arr[i];
+        if (!x || !newest) continue;
+        if (x.lastModified > newest.lastModified ||
+            (x.lastModified === newest.lastModified && String(x.name) > String(newest.name))) newest = x;
+      }
+      var lockedName = S.chat.activeFileByChannel && S.chat.activeFileByChannel.get(ch);
+      var locked = null;
+      if (lockedName) {
+        for (var j = 0; j < arr.length; j++) if (arr[j].name === lockedName) { locked = arr[j]; break; }
+      }
+      var nowMs = Date.now();
+      if (locked && newest && locked.name !== newest.name &&
+          (nowMs - locked.lastModified) <= ACTIVE_FILE_FRESH_MS &&
+          (newest.lastModified - locked.lastModified) <= FILE_SWITCH_SETTLE_MS) {
+        best.set(ch, locked);
+      } else {
+        best.set(ch, newest);
       }
     });
-    return Array.from(best.values());
+    return Array.from(best.values()).filter(Boolean);
   }
   function clearOffsetsForChannel(ch) {
     Array.from(S.chat.offsets.keys()).forEach(function (name) {
@@ -1217,6 +1410,7 @@
     }
     S.chat.connectedAt = Date.now();
     S.chat.sinceByChannel.clear();
+    S.chat.activeFileByChannel.clear();
     S.chat.offsets.clear();
     S.chat.encodings.clear();
     savePrefs();
@@ -1283,6 +1477,9 @@
     S.chat.lastListTs = 0;
     S.chat.connectedAt = Date.now();
     S.chat.sinceByChannel.clear();
+    S.chat.activeFileByChannel.clear();
+    S.chat.offsets.clear();
+    S.chat.encodings.clear();
     savePrefs();
     startChatPolling();
     scheduleUI();
@@ -1303,7 +1500,9 @@
         savePrefs();
         S.chat.connectedAt = Date.now();
         S.chat.sinceByChannel.clear();
+        S.chat.activeFileByChannel.clear();
         S.chat.offsets.clear();
+        S.chat.encodings.clear();
         startChatPolling();
         scheduleUI();
       } else {
@@ -1328,7 +1527,9 @@
         S.chat.needsPermission = false;
         S.chat.connectedAt = Date.now();
         S.chat.sinceByChannel.clear();
+        S.chat.activeFileByChannel.clear();
         S.chat.offsets.clear();
+        S.chat.encodings.clear();
         startChatPolling();
       } else {
         S.chat.needsPermission = true;
@@ -1337,12 +1538,46 @@
     } catch (e) {}
   }
 
+  function ensureScanWorker() {
+    if (S.chat.scanWorker) return;
+    if (typeof Worker === 'undefined' || typeof Blob === 'undefined') return;
+    try {
+      var code = 'setInterval(function(){postMessage(1)},2000);';
+      var url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      var w = new Worker(url);
+      S.chat.workerUrl = url;
+      S.chat.scanWorker = w;
+      w.onmessage = function () {
+        if (S.chat.connected) scanChatlogs();
+      };
+      w.onerror = function () {
+        try { w.terminate(); } catch (e) {}
+        S.chat.scanWorker = null;
+      };
+    } catch (e) {
+      S.chat.scanWorker = null;
+    }
+  }
+
   function startChatPolling() {
     clearInterval(S.chat.timer);
     scanChatlogs();
+    // Web Worker 定时器不受后台标签页“隐藏超过 5 分钟后每分钟才检查一次”的节流影响，
+    // 配合主线程定时器兜底，切到 EVE 游戏窗口后也能约 2 秒扫描一次。
+    ensureScanWorker();
     S.chat.timer = setInterval(function () {
-      if (S.chat.connected && !document.hidden) scanChatlogs();
+      // 切到游戏窗口后浏览器会隐藏本页，日志扫描仍必须继续，否则预警会中断
+      if (S.chat.connected) scanChatlogs();
     }, 2000);
+    if (!S.chat.visBound) {
+      S.chat.visBound = true;
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && S.chat.connected) requestScan();
+      });
+      window.addEventListener('focus', function () {
+        if (S.chat.connected) requestScan();
+      });
+    }
   }
 
   // 解析 EVE 聊天日志行首时间：[ 2026.12.30 08:48:49 ]（EVE 日志时间戳为 UTC，与本地 Date.now() 比较时要按 UTC 解析）
@@ -1452,7 +1687,9 @@
       var ls = txt.split(/\r?\n/);
       for (var j = 0; j < ls.length; j++) processChatLine(ls[j], name, since);
     } else if (f.size < prev) {
-      S.chat.offsets.set(name, f.size);
+      // 文件被清空/重建：重新从头部读取（仍按预警开始时间过滤），避免漏掉重建后的新消息
+      S.chat.offsets.set(name, 0);
+      S.chat.encodings.delete(name);
     }
   }
 
@@ -1469,8 +1706,9 @@
         for await (var h of ch.handle.values()) {
           var name = h.name || '';
           if (!/\.?txt$/i.test(name)) continue;
-          // 已知超过 6 小时的历史日志直接跳过，避免高频扫描时对上千份旧文件重复 getFile
-          if (ch.knownOld.has(name)) continue;
+          // 已知超过 6 小时的历史日志直接跳过，避免高频扫描时对上千份旧文件重复 getFile；
+          // 但已勾选的预警频道必须始终检查（同一份日志放久了之后仍可能继续写入新消息）
+          if (ch.knownOld.has(name) && !channelWatched(name)) continue;
           try {
             var f = await h.getFile();
             if (now - f.lastModified < 6 * 3600 * 1000) {
@@ -1479,13 +1717,20 @@
               var co = channelMap.get(cname);
               if (!co) channelMap.set(cname, { count: 1, last: f.lastModified });
               else { co.count++; if (f.lastModified > co.last) co.last = f.lastModified; }
-            } else {
+            } else if (!channelWatched(name)) {
               ch.knownOld.add(name);
             }
           } catch (e) {}
         }
         found.sort(function (a, b) { return b.lastModified - a.lastModified; });
-        ch.files = new Map(found.slice(0, 60).map(function (x) { return [x.name, x]; }));
+        // 已勾选的预警频道日志始终保留在跟踪列表里，不能被其它频道的最近 60 份日志挤掉
+        var watchedFound = [], otherFound = [];
+        found.forEach(function (x) {
+          if (channelWatched(x.name)) watchedFound.push(x);
+          else otherFound.push(x);
+        });
+        var picked = watchedFound.concat(otherFound.slice(0, 60));
+        ch.files = new Map(picked.map(function (x) { return [x.name, x]; }));
         ch.channelMap = new Map(Array.from(channelMap.entries()).sort(function (a, b) { return b[1].last - a[1].last; }));
         ch.lastListTs = now;
       } else {
@@ -1502,9 +1747,36 @@
           }
         }
       }
+      var prevLocked = new Map(ch.activeFileByChannel || []);
       var latestPerChannel = pickLatestPerChannel(ch.files.values());
       var keepNames = new Set(latestPerChannel.map(function (x) { return x.name; }));
-      // 同频道旧日志已被更新的一份替代：清掉旧读取进度，避免之后误补读旧消息
+      latestPerChannel.forEach(function (info) {
+        if (!info) return;
+        var c = channelFromFileName(info.name);
+        var oldName = prevLocked.get(c);
+        if (oldName && oldName !== info.name) {
+          var oldId = fileCharId(oldName), newId = fileCharId(info.name);
+          if (oldId && newId && oldId !== newId) {
+            // 切换到另一个角色的日志：以原角色最后活跃时间为界，只补播之后的新消息，不重播已看过/重复的旧消息
+            var oldInfo = ch.files.get(oldName);
+            var boundary = oldInfo ? oldInfo.lastModified : Date.now();
+            // 日志时间戳只精确到秒：向上取整到下一秒，排除原角色最后同一秒内已经播过的消息；
+            // 同时不能早于当前频道的预警开始时间（例如刚刚重新勾选频道），避免把刚开启前的旧消息补播出来
+            var swSince = Math.ceil((boundary + 1) / 1000) * 1000;
+            var curSince = ch.sinceByChannel.get(c) || ch.connectedAt || PAGE_START_TS;
+            ch.sinceByChannel.set(c, Math.max(curSince, swSince));
+          }
+          // 无论同角色新会话还是切换角色，都按时间基线重新读取新文件，不沿用旧偏移
+          ch.offsets.delete(info.name);
+          ch.encodings.delete(info.name);
+        }
+        ch.activeFileByChannel.set(c, info.name);
+      });
+      Array.from(prevLocked.keys()).forEach(function (c) {
+        var still = latestPerChannel.some(function (x) { return x && channelFromFileName(x.name) === c; });
+        if (!still) ch.activeFileByChannel.delete(c);
+      });
+      // 同频道其余重复日志不再读取：清掉旧读取进度，避免多角色互相干扰
       var superseded = Array.from(ch.files.keys()).filter(function (name) { return !keepNames.has(name); });
       superseded.forEach(function (name) {
         ch.offsets.delete(name);
@@ -2290,9 +2562,6 @@
       if (!loc) return;
       ev.preventDefault();
       locateSystem(loc.getAttribute('data-ca-locate'));
-    });
-    document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) requestScan();
     });
     function unlockAudio() { ensureAudio(); }
     document.addEventListener('pointerdown', unlockAudio, true);

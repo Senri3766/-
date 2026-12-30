@@ -425,7 +425,9 @@
   position: fixed;
   left: 50%;
   top: calc(env(safe-area-inset-top, 0px) + 66px);
-  width: min(680px, calc(100vw - 24px));
+  width: max-content;
+  max-width: min(640px, calc(100vw - 24px));
+  min-width: min(280px, calc(100vw - 24px));
   box-sizing: border-box;
   z-index: 420;
   padding: 13px 44px 14px 18px;
@@ -514,6 +516,39 @@
   opacity: .94;
   word-break: break-word;
 }
+.ca-b-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.ca-b-label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.ca-banner-ids {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 3em;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 210, 74, .7) transparent;
+}
+.ca-banner-ids::-webkit-scrollbar { width: 6px; }
+.ca-banner-ids::-webkit-scrollbar-track { background: transparent; }
+.ca-banner-ids::-webkit-scrollbar-thumb {
+  background: rgba(255, 210, 74, .7);
+  border-radius: 3px;
+}
+.ca-b-sep { opacity: .55; }
+.ca-banner-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: .82;
+}
 .ca-banner-actions { margin-top: 8px; display: flex; gap: 8px; }
 .ca-banner .ca-b-btn {
   border-color: currentColor !important;
@@ -547,7 +582,9 @@
 @media (max-width: 860px) {
   .ca-banner {
     top: calc(env(safe-area-inset-top, 0px) + 10px);
-    width: calc(100vw - 16px);
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    min-width: min(240px, calc(100vw - 16px));
     padding: 11px 40px 12px 14px;
   }
 }

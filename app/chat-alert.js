@@ -663,7 +663,7 @@
     var multi = parseIntelMulti(content);
     if (multi) {
       S.pending.delete(key);
-      var multiMeta = Object.assign({}, meta, { deferAlert: true });
+      var multiMeta = Object.assign({}, meta, { deferAlert: true, batchId: 'b' + (++S.intelSeq) });
       var entries = [];
       for (var mi = 0; mi < multi.length; mi++) {
         var added = applyIntelPayload(multi[mi], raw, multiMeta);
@@ -814,6 +814,7 @@
       ship: info.ship || '未探明',
       nv: !!info.nv,
       count: info.count || '',
+      groupId: meta.batchId || '',
       ts: nowTs,
       until: nowTs + ttl,
       source: meta.source || 'chatlog',
@@ -1860,9 +1861,13 @@
     html += S.watchSystems.map(function (idx) {
       var sy = sysInfo[idx];
       if (!sy) return '';
-      var cnt = 0;
+      var seenGroups = new Set(), cnt = 0;
       S.activeIntel.forEach(function (e) {
-        if (e && e.inRange && e.watchName === sy.name) cnt++;
+        if (!e || !e.inRange || e.watchName !== sy.name) return;
+        var gk = activeIntelGroupKey(e);
+        if (seenGroups.has(gk)) return;
+        seenGroups.add(gk);
+        cnt++;
       });
       return '<button type="button" class="ca-jump-item" role="menuitem" data-ca-jump="' + idx + '">' +
         '<span class="ca-jump-name">' + esc(sy.name) + '</span>' +
@@ -2014,30 +2019,73 @@
     }
   }
 
+  function activeIntelGroupKey(e) {
+    return e.groupId ? 'g:' + e.groupId : 'e:' + e.id;
+  }
+
+  // 同一条多 ID 预警只归为一个当前目标，内部仍保留每个敌对 ID 的独立记录用于 KM 链接和单独 clr。
+  function activeTargetGroups() {
+    var map = new Map();
+    S.activeIntel.forEach(function (e) {
+      var gk = activeIntelGroupKey(e);
+      var list = map.get(gk);
+      if (!list) { list = []; map.set(gk, list); }
+      list.push(e);
+    });
+    var groups = Array.from(map.values());
+    groups.forEach(function (list) {
+      list.sort(function (a, b) { return (a.id || 0) - (b.id || 0); });
+    });
+    groups.sort(function (a, b) {
+      var aa = a[0], bb = b[0];
+      if (aa.inRange !== bb.inRange) return aa.inRange ? -1 : 1;
+      if (aa.inRange && bb.inRange && aa.dist !== bb.dist) return aa.dist - bb.dist;
+      var at = 0, bt = 0;
+      for (var i = 0; i < a.length; i++) if (a[i].ts > at) at = a[i].ts;
+      for (var j = 0; j < b.length; j++) if (b[j].ts > bt) bt = b[j].ts;
+      return bt - at;
+    });
+    return groups;
+  }
+
   function renderActive() {
     var box = $('caActive'), cnt = $('caActiveCnt');
     if (!box) return;
-    var arr = Array.from(S.activeIntel.values()).sort(function (a, b) {
-      if (a.inRange !== b.inRange) return a.inRange ? -1 : 1;
-      if (a.inRange && b.inRange && a.dist !== b.dist) return a.dist - b.dist;
-      return b.ts - a.ts;
-    });
-    if (cnt) cnt.textContent = arr.length ? arr.length + ' 个目标' : '';
-    if (!arr.length) {
+    var groups = activeTargetGroups();
+    if (cnt) cnt.textContent = groups.length ? groups.length + ' 个目标' : '';
+    if (!groups.length) {
       box.innerHTML = '<div class="ca-empty">暂无预警范围内的目标。' + (S.watchSystems.length ? '' : ' 请先添加预警星系。') + '</div>';
       return;
     }
-    box.innerHTML = arr.map(function (e) {
-      var cls = e.nv ? 'warn' : 'danger';
+    box.innerHTML = groups.map(function (list) {
+      var e = list[0];
+      var allNv = list.every(function (x) { return !!x.nv; });
+      var cls = allNv ? 'warn' : 'danger';
       var chName = channelFromFileName(e.file || '') || '本地日志';
+      var count = '';
+      for (var ci = 0; ci < list.length; ci++) {
+        if (list[ci].count) { count = list[ci].count; break; }
+      }
+      var ships = list.map(function (x) { return x.ship || ''; }).filter(function (x) { return x && x !== '未探明'; });
+      var uniqShips = ships.filter(function (v, i, arr) { return arr.indexOf(v) === i; });
+      var idsHtml;
+      if (uniqShips.length > 1) {
+        idsHtml = list.map(function (x) {
+          var shipTxt = x.ship && x.ship !== '未探明' ? '<span class="ca-target-ship">（' + esc(x.ship) + '）</span>' : '';
+          return pilotLinkHTML(x.pilot || '—') + shipTxt;
+        }).join('、');
+      } else {
+        idsHtml = list.map(function (x) { return pilotLinkHTML(x.pilot || '—'); }).join('、');
+        if (uniqShips.length === 1) idsHtml += ' · ' + esc(uniqShips[0]);
+      }
       return '<div class="ca-target ' + cls + '">' +
         '<div class="ca-target-top">' +
           '<button type="button" class="ca-sysbtn" data-ca-locate="' + esc(e.sysName) + '" title="在地图上定位">' + esc(e.sysName) + '</button>' +
           '<span class="ca-badge' + (e.inRange ? '' : ' out') + '">' + esc(rangeBadgeText(e)) + '</span>' +
-          (e.count ? '<span class="ca-cnt">' + esc(e.count) + ' 人</span>' : '') +
-          (e.nv ? '<span class="ca-nv">未探明</span>' : '') +
+          (count ? '<span class="ca-cnt">' + esc(count) + ' 人</span>' : '') +
+          (allNv ? '<span class="ca-nv">未探明</span>' : '') +
         '</div>' +
-        '<div class="ca-target-sub">敌对 ID：' + pilotLinkHTML(e.pilot || '—') + (e.ship && e.ship !== '未探明' ? ' · ' + esc(e.ship) : '') + '</div>' +
+        '<div class="ca-target-sub">敌对 ID：' + idsHtml + '</div>' +
         '<div class="ca-target-meta">' + esc(fmtClock(new Date(e.ts))) + ' · ' + esc(chName) + '</div>' +
       '</div>';
     }).join('');
@@ -2069,8 +2117,7 @@
   }
 
   function updateSummary() {
-    var n = 0;
-    S.activeIntel.forEach(function (e) { if (e.inRange) n++; });
+    var n = activeTargetGroups().filter(function (list) { return list[0] && list[0].inRange; }).length;
     var el = $('caCardSum');
     if (el) {
       var txt = '未连接';

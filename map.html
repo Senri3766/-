@@ -8,11 +8,11 @@
 <title>EVE 地图预警 · 跳跃规划</title>
 <meta name="description" content="EVE Online 中文离线地图：星系安全等级、主权与联盟群、实时击杀、虫洞表与虫洞链、跳跃与路线规划。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='6' fill='%2305100a' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%232bff8a'/%3E%3C/svg%3E">
-<script>window.WC_HASH = {"app/activity.css":"43360d82ce","app/activity.js":"e159c26852","app/alert-delivery.js":"6072b1885a","app/chain.js":"69f83a71ee","app/chat-alert.css":"2a928cae5e","app/chat-alert.js":"bcb193dd8b","app/coal.js":"03e65d1314","app/compact.js":"ae588b7737","app/fatigue.js":"71b8ad4804","app/gate-risk.js":"aca0d13b37","app/i18n-zh.js":"189a83bcb6","app/intel-alerts.js":"0bc0e9538d","app/killfeed.js":"6d1647870b","app/live-intel.js":"85dc06e8b6","app/live.js":"3e358967db","app/livewar.js":"1217320411","app/map-layers.js":"82a6ed9519","app/map-settings.js":"9d06cdf82a","app/map.css":"8f3d64e386","app/map.js":"245bca2eaa","app/net.js":"cfff17d81f","app/nexum.js":"96fcad476e","app/page-text.js":"72dd131a6d","app/pilot-watch.js":"89a5eb1763","app/pipboy.css":"0ae25c8a16","app/pipboy.js":"2dbb915b39","app/refresh-schedule.js":"6639afd207","app/risk-trend.js":"5daef0d179","app/route-layers.js":"59703eea6f","app/route-view.js":"a8ffa05f5b","app/route.js":"7c030422b3","app/theme.js":"c3773d5eba","app/util.js":"47766b13cb","app/viewport.js":"9300426a6a","app/wallet.css":"7c4d7c6b55","app/wallet.js":"6c56fbd5ba","app/whref.js":"44c41452e9","data/activity-year.json":"b14e13679b","data/activity.json":"40eea5396f","data/gates.js":"08937eb30f","data/map.js":"abcc42cc4b","data/map_live.js":"bfe90fffb8","data/ships.js":"96d976765f","data/sysinfo.js":"b038a47d89","data/wh.js":"8c83c8a5fc","data/whsites.js":"a7c471291a"};</script>
+<script>window.WC_HASH = {"app/activity.css":"43360d82ce","app/activity.js":"e159c26852","app/alert-delivery.js":"6072b1885a","app/chain.js":"69f83a71ee","app/chat-alert.css":"2a928cae5e","app/chat-alert.js":"bcb193dd8b","app/coal.js":"03e65d1314","app/compact.js":"ae588b7737","app/fatigue.js":"71b8ad4804","app/gate-risk.js":"aca0d13b37","app/i18n-zh.js":"189a83bcb6","app/intel-alerts.js":"0bc0e9538d","app/killfeed.js":"6d1647870b","app/live-intel.js":"85dc06e8b6","app/live.js":"3e358967db","app/livewar.js":"1217320411","app/map-layers.js":"82a6ed9519","app/map-settings.js":"9d06cdf82a","app/map.css":"8f3d64e386","app/map.js":"245bca2eaa","app/net.js":"cfff17d81f","app/nexum.js":"96fcad476e","app/page-text.js":"72dd131a6d","app/pilot-watch.js":"89a5eb1763","app/pipboy.css":"0ae25c8a16","app/pipboy.js":"2dbb915b39","app/refresh-schedule.js":"6639afd207","app/risk-trend.js":"5daef0d179","app/route-layers.js":"59703eea6f","app/route-view.js":"a8ffa05f5b","app/route.js":"7c030422b3","app/theme.js":"c3773d5eba","app/util.js":"47766b13cb","app/viewport.js":"9300426a6a","app/wallet.css":"9296ecab67","app/wallet.js":"b1c5be5c59","app/whref.js":"44c41452e9","data/activity-year.json":"b14e13679b","data/activity.json":"40eea5396f","data/gates.js":"08937eb30f","data/map.js":"abcc42cc4b","data/map_live.js":"bfe90fffb8","data/ships.js":"96d976765f","data/sysinfo.js":"b038a47d89","data/wh.js":"8c83c8a5fc","data/whsites.js":"a7c471291a"};</script>
 <link rel="stylesheet" href="app/map.css?v=8f3d64e386">
 <link rel="stylesheet" href="app/pipboy.css?v=0ae25c8a16">
 <link rel="stylesheet" href="app/chat-alert.css?v=2a928cae5e">
-<link rel="stylesheet" href="app/wallet.css?v=7c4d7c6b55">
+<link rel="stylesheet" href="app/wallet.css?v=9296ecab67">
 <script src="app/theme.js?v=c3773d5eba"></script>
 <script src="app/pipboy.js?v=2dbb915b39"></script>
 </head>
@@ -406,7 +406,6 @@
         <span class="wallet-kicker">VAULT-TEC · ROBCO TERMLINK</span>
         <h1 class="wallet-title">EVE 钱包 <span>· 当日收益统计</span></h1>
       </div>
-      <span class="wallet-model">PIP-BOY 3000 MK IV</span>
       <div class="wallet-actions">
         <button type="button" class="wallet-min" id="walletMinBtn" aria-label="最小化到钱包图标" title="最小化到钱包图标">—</button>
       </div>
@@ -414,7 +413,7 @@
 
     <div class="wallet-body" id="walletBody">
       <div class="wl-sub">
-        打开游戏内 钱包 → 交易，<b>Ctrl+A 全选 → Ctrl+C 复制</b>，粘贴到下方即可自动汇总当日收益。
+        钱包 → 交易，<b>Ctrl+A 全选 → Ctrl+C 复制</b>，粘贴到下方即可；
       </div>
 
       <div class="wl-card">
@@ -423,7 +422,7 @@
           <h3>钱包日志</h3>
           <span class="h-right">本地解析</span>
         </div>
-        <textarea id="input" class="wl-textarea" spellcheck="false" placeholder="在此粘贴钱包日志（打开游戏内 钱包 → 交易，Ctrl+A 全选，Ctrl+C 复制后粘贴到这里）"></textarea>
+        <textarea id="input" class="wl-textarea" spellcheck="false" placeholder="多个角色钱包日志复制在后方即可统计多角色"></textarea>
         <div class="wl-btn-row">
           <button type="button" class="wl-btn primary" id="btnParse">解析并统计</button>
           <button type="button" class="wl-btn" id="btnClear">清空</button>
@@ -508,21 +507,20 @@
           <span class="h-right" id="historySummary">本地保存</span>
         </div>
         <div class="wl-hist-list" id="historyBars"></div>
-        <div class="wl-hint" id="historyHint" style="margin-top:8px;">进度条长度按近 7 日最高收益或亏损比例绘制，数据仅保存在本机浏览器。</div>
         <details class="wl-details" id="historyDetails">
           <summary>查看全部历史记录</summary>
           <div class="wl-table-scroll" style="margin-top:10px;">
             <table class="wl-table wl-table-mid">
-              <thead><tr><th>日期</th><th>收入</th><th>支出</th><th>结余</th><th>笔数</th></tr></thead>
+              <thead><tr><th>周期</th><th>收入</th><th>支出</th><th>结余</th><th>笔数</th></tr></thead>
               <tbody id="historyBody"></tbody>
             </table>
           </div>
         </details>
       </div>
 
-      <div class="wl-pb-bar" aria-hidden="true"><span>PIP-BOY 3000 MK IV</span><span>VAULT-TEC INDUSTRIES</span><span>ROBCO TERMLINK</span></div>
-      <div class="wl-foot">本工具完全在浏览器本地运行，数据不会上传。</div>
     </div>
+    <div class="wl-foot">本工具完全在浏览器本地运行，数据不会上传。</div>
+    <div class="wallet-resize" id="walletResize" role="separator" aria-orientation="vertical" aria-label="拖动调整钱包窗口宽度" title="拖动调整宽度（最小 500，最大 1080）"></div>
   </section>
 </div>
 <!-- app scripts -->
@@ -620,6 +618,6 @@
 </script>
 <script defer src="app/map.js?v=245bca2eaa"></script>
 <script defer src="app/chat-alert.js?v=bcb193dd8b"></script>
-<script defer src="app/wallet.js?v=6c56fbd5ba"></script>
+<script defer src="app/wallet.js?v=b1c5be5c59"></script>
 </body>
 </html>

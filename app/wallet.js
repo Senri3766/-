@@ -11,8 +11,12 @@
   var head = document.getElementById('walletHead');
   var minBtn = document.getElementById('walletMinBtn');
   var POS_KEY = 'wcmap:walletPos';
+  var WIDTH_KEY = 'wcmap:walletW';
+  var MIN_W = 500;
+  var MAX_W = 1080;
   var open = false;
   var savedPos = null;
+  var savedW = null;
   try {
     var rawPos = localStorage.getItem(POS_KEY);
     if (rawPos) {
@@ -20,10 +24,37 @@
       if (parsedPos && typeof parsedPos.x === 'number' && typeof parsedPos.y === 'number') savedPos = parsedPos;
     }
   } catch (e) { /* localStorage 不可用时忽略持久化位置 */ }
+  try {
+    var rawW = localStorage.getItem(WIDTH_KEY);
+    if (rawW != null && rawW !== '') {
+      var parsedW = Number(rawW);
+      if (isFinite(parsedW) && parsedW > 0) savedW = parsedW;
+    }
+  } catch (e) { /* localStorage 不可用时忽略持久化宽度 */ }
+
+  function clampWidth(w) {
+    var cap = Math.max(0, window.innerWidth - 24);
+    var min = Math.min(MIN_W, cap);
+    var max = Math.max(min, Math.min(MAX_W, cap));
+    var n = Number(w);
+    if (!isFinite(n) || n <= 0) n = min;
+    return Math.round(Math.min(max, Math.max(min, n)));
+  }
+
+  function applyWidth(w, save) {
+    var cw = clampWidth(w);
+    win.style.setProperty('--wl-w', cw + 'px');
+    win.classList.toggle('wl-wide', cw >= 720);
+    win.classList.toggle('wl-xwide', cw >= 920);
+    if (save) {
+      try { localStorage.setItem(WIDTH_KEY, String(cw)); } catch (e) { /* ignore */ }
+    }
+    return cw;
+  }
 
   function clampPos(x, y) {
     var r = win.getBoundingClientRect();
-    var w = r.width || Math.min(500, window.innerWidth - 24);
+    var w = r.width || clampWidth(savedW || MIN_W);
     var h = r.height || Math.min(650, window.innerHeight - 86);
     var maxX = Math.max(0, window.innerWidth - w);
     var maxY = Math.max(0, window.innerHeight - h);
@@ -44,13 +75,16 @@
 
   function defaultPos() {
     var r = win.getBoundingClientRect();
-    var w = r.width || Math.min(500, window.innerWidth - 24);
+    var w = r.width || clampWidth(savedW || MIN_W);
     var h = r.height || Math.min(650, window.innerHeight - 86);
     if (window.innerWidth <= 560) return { x: 12, y: 62 };
     return { x: (window.innerWidth - w) / 2, y: Math.max(58, (window.innerHeight - h) / 2) };
   }
 
+  applyWidth(savedW || MIN_W, false);
+
   function positionOnOpen() {
+    applyWidth(savedW || MIN_W, false);
     var p = savedPos || defaultPos();
     applyPos(p.x, p.y, false);
     requestAnimationFrame(function () {
@@ -119,8 +153,43 @@
     setOpen(false);
   });
 
+  /* 右侧边缘拖动调整宽度：最小 500，最大 1080，并记住宽度 */
+  var resizer = document.getElementById('walletResize');
+  var resizeDrag = null;
+  if (resizer) {
+    resizer.addEventListener('pointerdown', function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      var r = win.getBoundingClientRect();
+      resizeDrag = { id: e.pointerId, x: e.clientX, w: r.width, left: r.left };
+      resizer.classList.add('is-dragging');
+      try { resizer.setPointerCapture(e.pointerId); } catch (e2) { /* ignore */ }
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    resizer.addEventListener('pointermove', function (e) {
+      if (!resizeDrag || e.pointerId !== resizeDrag.id) return;
+      var cw = clampWidth(resizeDrag.w + (e.clientX - resizeDrag.x));
+      var r = win.getBoundingClientRect();
+      applyWidth(cw, false);
+      applyPos(resizeDrag.left, r.top, false);
+      e.preventDefault();
+    });
+    function endResize(e) {
+      if (!resizeDrag || (e && e.pointerId !== resizeDrag.id)) return;
+      try { resizer.releasePointerCapture(resizeDrag.id); } catch (e2) { /* ignore */ }
+      resizeDrag = null;
+      resizer.classList.remove('is-dragging');
+      var r = win.getBoundingClientRect();
+      savedW = applyWidth(r.width, true);
+      savedPos = applyPos(r.left, r.top, true);
+    }
+    resizer.addEventListener('pointerup', endResize);
+    resizer.addEventListener('pointercancel', endResize);
+  }
+
   window.addEventListener('resize', function () {
     if (!open) return;
+    applyWidth(savedW || MIN_W, false);
     var r = win.getBoundingClientRect();
     applyPos(r.left, r.top, false);
   });
@@ -318,17 +387,61 @@
     if (changed) saveHistory();
     renderHistory();
   }
-  function historyAnchorDate() {
-    var today = new Date();
-    today.setHours(0, 0, 0, 0);
-    var latest = null;
+  function historyGroupData() {
+    var now = new Date();
+    var curMonthKey = now.getFullYear() + '.' + pad2(now.getMonth() + 1);
+    var todayKey = dayKeyOf(now);
+    var map = {};
     Object.keys(historyStore).forEach(function (k) {
       var d = parseDayKey(k);
-      if (d && (!latest || d.getTime() > latest.getTime())) latest = d;
+      if (!d) return;
+      var e = historyStore[k];
+      if (!e) return;
+      var mKey = k.slice(0, 7);
+      var gid, shortLabel, fullLabel, startKey, endKey, sortKey;
+      if (mKey === curMonthKey) {
+        // 本月还没过完：按周（每月 1-7、8-14…）统计
+        var day = d.getDate();
+        var week = Math.floor((day - 1) / 7) + 1;
+        var lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+        var sDay = (week - 1) * 7 + 1;
+        var eDay = Math.min(lastDay, sDay + 6);
+        gid = mKey + '.W' + week;
+        shortLabel = pad2(d.getMonth() + 1) + '.' + pad2(sDay) + '~' + pad2(d.getMonth() + 1) + '.' + pad2(eDay);
+        fullLabel = mKey + '.' + pad2(sDay) + ' ~ ' + mKey + '.' + pad2(eDay);
+        startKey = mKey + '.' + pad2(sDay);
+        endKey = mKey + '.' + pad2(eDay);
+        sortKey = startKey;
+      } else {
+        // 已经结束的月份：按月统计
+        gid = mKey;
+        shortLabel = fullLabel = mKey;
+        startKey = mKey + '.01';
+        endKey = mKey + '.31';
+        sortKey = mKey + '.00';
+      }
+      var g = map[gid];
+      if (!g) {
+        g = map[gid] = {
+          id: gid, shortLabel: shortLabel, label: fullLabel,
+          startKey: startKey, endKey: endKey, sortKey: sortKey,
+          income: 0, expense: 0, net: 0, count: 0, updated: 0, isWeek: mKey === curMonthKey,
+          hasToday: todayKey >= startKey && todayKey <= endKey
+        };
+      }
+      g.income += Number(e.income) || 0;
+      g.expense += Number(e.expense) || 0;
+      g.net += Number(e.net) || 0;
+      g.count += Number(e.count) || 0;
+      g.updated = Math.max(g.updated, Number(e.updated) || 0);
     });
-    if (latest && latest.getTime() > today.getTime()) return latest;
-    return today;
+    var groups = Object.keys(map).map(function (id) { return map[id]; });
+    groups.sort(function (a, b) {
+      return a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0;
+    });
+    return groups;
   }
+
   function renderHistory() {
     var bars = document.getElementById('historyBars');
     var body = document.getElementById('historyBody');
@@ -337,59 +450,51 @@
     if (!bars) return;
     var allKeys = Object.keys(historyStore).sort().reverse();
     if (summary) summary.textContent = allKeys.length ? '本地保存 · ' + allKeys.length + ' 天' : '本地保存';
-    var anchor = historyAnchorDate();
-    var todayKey = dayKeyOf(new Date());
-    var recent = [];
-    for (var i = 6; i >= 0; i--) {
-      var d = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - i);
-      var k = dayKeyOf(d);
-      recent.push({ key: k, entry: historyStore[k] || null });
-    }
+    var groups = historyGroupData();
+    var recent = groups.slice(0, 7);
     var maxAbs = 0;
     for (var j = 0; j < recent.length; j++) {
-      if (recent[j].entry) maxAbs = Math.max(maxAbs, Math.abs(Number(recent[j].entry.net) || 0));
+      maxAbs = Math.max(maxAbs, Math.abs(Number(recent[j].net) || 0));
     }
-    bars.innerHTML = recent.slice().reverse().map(function (r) {
-      var isToday = r.key === todayKey;
-      var label = r.key.slice(5).replace('.', '-');
-      if (!r.entry) {
-        return '<div class="wl-hist-row is-empty' + (isToday ? ' is-today' : '') + '" title="' + esc(r.key) + ' · 无记录">' +
-          '<span class="wl-hist-date">' + esc(label) + '</span>' +
+    bars.innerHTML = recent.length ? recent.map(function (g) {
+      var isToday = !!g.hasToday;
+      if (!g.count && !g.income && !g.expense) {
+        return '<div class="wl-hist-row is-empty' + (isToday ? ' is-today' : '') + '" title="' + esc(g.label) + ' · 无记录">' +
+          '<span class="wl-hist-date">' + esc(g.shortLabel) + '</span>' +
           '<span class="wl-hist-track" aria-hidden="true"></span>' +
           '<span class="wl-hist-val">—</span>' +
         '</div>';
       }
-      var net = Number(r.entry.net) || 0;
+      var net = Number(g.net) || 0;
       var pct = maxAbs > 0 ? Math.min(100, Math.abs(net) / maxAbs * 100) : 0;
       if (pct > 0 && pct < 3) pct = 3;
       var fillCls = net < 0 ? 'neg' : 'pos';
       var rowCls = net < 0 ? 'is-neg' : (net > 0 ? 'is-pos' : 'is-zero');
       var valTxt = (net > 0 ? '+' : '') + fmt(net);
-      var tip = esc(r.key) + '：收入 ' + fmt(r.entry.income) + ' 星币，支出 ' + fmt(r.entry.expense) +
-        ' 星币，结余 ' + fmt(net) + ' 星币，共 ' + (r.entry.count || 0) + ' 笔';
+      var tip = esc(g.label) + '：收入 ' + fmt(g.income) + ' 星币，支出 ' + fmt(g.expense) +
+        ' 星币，结余 ' + fmt(net) + ' 星币，共 ' + (g.count || 0) + ' 笔';
       return '<div class="wl-hist-row ' + rowCls + (isToday ? ' is-today' : '') + '" title="' + tip + '">' +
-        '<span class="wl-hist-date">' + esc(label) + '</span>' +
+        '<span class="wl-hist-date">' + esc(g.shortLabel) + '</span>' +
         '<span class="wl-hist-track" aria-hidden="true"><span class="wl-hist-fill ' + fillCls + '" style="width:' + pct.toFixed(1) + '%"></span></span>' +
         '<span class="wl-hist-val">' + esc(valTxt) + '</span>' +
       '</div>';
-    }).join('');
+    }).join('') : '<div class="wl-hist-empty">暂无历史记录</div>';
     if (hint) {
       hint.textContent = allKeys.length
-        ? '进度条长度按近 7 日最高收益或亏损比例绘制，数据仅保存在本机浏览器。'
+        ? '本月未结束：按周统计；已结束月份：按月统计。进度条按最高收益或亏损比例绘制，数据仅保存在本机浏览器。'
         : '暂无历史记录，解析钱包日志后会自动按日期保存到本机浏览器。';
     }
     if (body) {
-      if (!allKeys.length) {
+      if (!groups.length) {
         body.innerHTML = '<tr><td colspan="5" class="empty">暂无历史记录</td></tr>';
       } else {
-        body.innerHTML = allKeys.map(function (k) {
-          var e = historyStore[k];
-          var net = Number(e.net) || 0;
-          return '<tr><td>' + esc(k) + '</td>' +
-            '<td class="num pos">' + fmt(e.income) + '</td>' +
-            '<td class="num neg">' + fmt(e.expense) + '</td>' +
+        body.innerHTML = groups.map(function (g) {
+          var net = Number(g.net) || 0;
+          return '<tr><td>' + esc(g.label) + '</td>' +
+            '<td class="num pos">' + fmt(g.income) + '</td>' +
+            '<td class="num neg">' + fmt(g.expense) + '</td>' +
             '<td class="num ' + (net >= 0 ? 'pos' : 'neg') + '">' + fmt(net) + '</td>' +
-            '<td class="num">' + (e.count || 0) + '</td></tr>';
+            '<td class="num">' + (g.count || 0) + '</td></tr>';
         }).join('');
       }
     }

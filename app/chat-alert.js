@@ -8,6 +8,8 @@
   var INTEL_CMD_NV = ['nv', 'novisual', 'no visual', '未知', '无船', '未探明'];
   var INTEL_CMD_CLR = ['clr', 'clear', '已清空', '清空', '清'];
   var STRIP_PUNCT = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
+  var COUNT_RE = /^[xX×]?(\d{1,3})(\+?)(?:人)?$/;
+  var GALAXY_CTX_TTL = 5 * 60 * 1000;
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -163,6 +165,7 @@
     lastIntelSys: null,
     lastIntelByCtx: new Map(),
     lastIntelByFile: new Map(),
+    lastGalaxyByCtx: new Map(),
     intelSeq: 0,
     feed: [],
     pending: new Map(),
@@ -273,7 +276,7 @@
     var restTokens = [], restRaw = [];
     for (var i = 0; i < tokens.length; i++) {
       var t = tokens[i];
-      var m = t.match(/^[xX×]?(\d{1,3})(\+?)(?:人)?$/);
+      var m = t.match(COUNT_RE);
       if (m && !count && resolveSys(t) < 0) {
         count = m[1] + (m[2] || '');
         continue;
@@ -320,11 +323,13 @@
       var raw = String(rawTokens[p] || '');
       var clean = cleaned[p];
       var info = sysInfo[idx];
-      var hasMark = /[*＊★☆、,，;；]/.test(raw);
+      var hasMark = /[*＊★☆]/.test(raw);
       var sysCanon = String(info.name || '');
       // EVE 情报里常把星系名写成全大写（如 Cat → CAT）；与全小写的玩家名 cat 区分开
       var isExact = clean === sysCanon || clean === sysCanon.toUpperCase() || (!!info.zh && clean === info.zh);
       var hasCode = /[0-9-]/.test(clean);
+      // 玩家 ID 里常出现与星系同名的词（如 Cat）：既没有 * 标记、也不是数字/连字符星系名、又不在开头时，按玩家名处理。
+      if (!hasMark && !hasCode && p !== 0) continue;
       var prevTok = p > 0 ? tokens[p - 1] : '';
       var nextTok = p + 1 < tokens.length ? tokens[p + 1] : '';
       var prevIsShip = !!prevTok && (SHIP_NAME_SET.has(low(prevTok)) || /级$/.test(prevTok));
@@ -417,6 +422,60 @@
     return { kind: 'intel', sysIdx: sysIdx, pilot: pilot, ship: ship, nv: false, count: count };
   }
 
+  function extractIntelTokens(rawContent) {
+    var s = String(rawContent == null ? '' : rawContent).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!s) return null;
+    var rawTokens = s.split(' ').filter(function (v) { return v.replace(/[*＊★☆]/g, '') !== ''; });
+    var tokens = rawTokens.map(function (v) { return v.replace(/[*＊★☆]/g, ''); });
+    return { text: s, rawTokens: rawTokens, tokens: tokens };
+  }
+  // 只发了一个星系名（如 "39P-1J*"）的消息：记录为该发言人的最近星系，供后续分开发送的敌对 ID 关联。
+  function parseGalaxyOnly(rawContent) {
+    var p = extractIntelTokens(rawContent);
+    if (!p) return -1;
+    var found = -1;
+    for (var i = 0; i < p.tokens.length; i++) {
+      var clean = p.tokens[i].replace(STRIP_PUNCT, '');
+      if (!clean) continue;
+      if (COUNT_RE.test(clean) && resolveSys(clean) < 0) continue;
+      var idx = resolveSys(clean);
+      if (idx < 0) return -1;
+      if (found >= 0 && found !== idx) return -1;
+      found = idx;
+    }
+    return found;
+  }
+  // 星系是否有明确标记（* / ＊ / ★ / ☆）或数字、连字符特征；没有的话可能只是玩家 ID 里碰巧同名的词。
+  function galaxyTokenIsStrong(rawContent, sysIdx) {
+    var p = extractIntelTokens(rawContent);
+    if (!p) return false;
+    for (var i = 0; i < p.tokens.length; i++) {
+      var clean = p.tokens[i].replace(STRIP_PUNCT, '');
+      if (!clean || resolveSys(clean) !== sysIdx) continue;
+      if (/[*＊★☆]/.test(p.rawTokens[i]) || /[0-9-]/.test(clean)) return true;
+    }
+    return false;
+  }
+  function setGalaxyCtx(meta, idx) {
+    if (idx == null || idx < 0 || !sysInfo[idx] || !meta || !meta.speaker) return;
+    var sk = speakerCtxKey(meta);
+    S.lastGalaxyByCtx.set(sk, { idx: idx, ts: Date.now() });
+    if (S.lastGalaxyByCtx.size > 300) {
+      var first = S.lastGalaxyByCtx.keys().next().value;
+      if (first != null) S.lastGalaxyByCtx.delete(first);
+    }
+  }
+  function getGalaxyCtx(meta) {
+    if (!meta || !meta.speaker) return null;
+    var sk = speakerCtxKey(meta);
+    var e = S.lastGalaxyByCtx.get(sk);
+    if (!e) return null;
+    if (Date.now() - e.ts > GALAXY_CTX_TTL) {
+      S.lastGalaxyByCtx.delete(sk);
+      return null;
+    }
+    return e;
+  }
   function ctxOf(meta) { return String((meta && (meta.ctxKey || meta.file)) || 'default'); }
   function speakerCtxKey(meta) { return ctxOf(meta) + '\u0001' + String((meta && meta.speaker) || ''); }
 
@@ -492,8 +551,23 @@
     var speaker = line.speaker || '';
     meta.speaker = speaker;
     var key = String(meta.ctxKey || meta.file || 'default') + '\u0001' + speaker;
+    var prevGalaxyCtx = getGalaxyCtx(meta);
+    var galaxyOnlyIdx = parseGalaxyOnly(content);
+    if (galaxyOnlyIdx >= 0 && (galaxyTokenIsStrong(content, galaxyOnlyIdx) || !prevGalaxyCtx || prevGalaxyCtx.idx === galaxyOnlyIdx)) {
+      setGalaxyCtx(meta, galaxyOnlyIdx);
+    }
     var p0 = parseIntelPayload(content);
     if (p0) {
+      var gctx = getGalaxyCtx(meta);
+      if (gctx) {
+        var needCombine = false;
+        if (p0.sysIdx == null) needCombine = true;
+        else if (p0.kind !== 'clr' && !galaxyTokenIsStrong(content, p0.sysIdx)) needCombine = true;
+        if (needCombine) {
+          var pc = parseIntelPayload(sysInfo[gctx.idx].name + '* ' + content);
+          if (pc && pc.sysIdx === gctx.idx) p0 = pc;
+        }
+      }
       var ok = applyIntelPayload(p0, raw, meta);
       if (ok) {
         if (p0.kind === 'intel' && (p0.nv || (p0.ship === '未探明' && !p0.count))) {
@@ -529,16 +603,26 @@
     }
     st.items.push(content);
     if (st.items.length > 3) st.items = st.items.slice(-3);
+    // 多条消息拼接：优先采用带星系标记 / 命中最近发言星系 / 更完整的组合，避免把玩家 ID 里的 Cat 当成星系。
+    var gctx2 = getGalaxyCtx(meta);
+    var bestPk = null, bestComb = '', bestScore = -1;
     for (var k = 2; k <= st.items.length; k++) {
       var comb = st.items.slice(-k).join(' ');
       var pk = parseIntelPayload(comb);
-      if (pk) {
-        var ok3 = applyIntelPayload(pk, raw, meta);
-        if (ok3) {
-          if (pk.kind === 'intel') pendingSet(key, { anchor: comb, anchorPayload: pk, items: [] });
-          else S.pending.delete(key);
-          return true;
-        }
+      if (!pk) continue;
+      var cs = 4 - k;
+      if (pk.sysIdx != null) {
+        if (galaxyTokenIsStrong(comb, pk.sysIdx)) cs += 10;
+        if (gctx2 && pk.sysIdx === gctx2.idx) cs += 5;
+      }
+      if (cs > bestScore) { bestScore = cs; bestPk = pk; bestComb = comb; }
+    }
+    if (bestPk) {
+      var ok3 = applyIntelPayload(bestPk, raw, meta);
+      if (ok3) {
+        if (bestPk.kind === 'intel') pendingSet(key, { anchor: bestComb, anchorPayload: bestPk, items: [] });
+        else S.pending.delete(key);
+        return true;
       }
     }
     pendingSet(key, st);
@@ -612,6 +696,7 @@
     S.lastIntelSys = sysIdx;
     S.lastIntelByFile.set(ctxOf(meta), sysIdx);
     if (meta.speaker) S.lastIntelByCtx.set(speakerCtxKey(meta), sysIdx);
+    setGalaxyCtx(meta, sysIdx);
     pushFeed(entry);
     if (entry.inRange) {
       wakeRings();
@@ -634,6 +719,7 @@
     S.lastIntelSys = sysIdx;
     S.lastIntelByFile.set(ctxOf(meta), sysIdx);
     if (meta.speaker) S.lastIntelByCtx.set(speakerCtxKey(meta), sysIdx);
+    setGalaxyCtx(meta, sysIdx);
     var entry = {
       id: ++S.intelSeq,
       type: 'clr',
@@ -1151,6 +1237,7 @@
       S.leaveRings.clear();
       S.feed.length = 0;
       S.lastIntelSys = null;
+      if (S.lastGalaxyByCtx) S.lastGalaxyByCtx.clear();
     }
     S.folderName = name;
     S.chat.handle = h;
@@ -1234,34 +1321,33 @@
     try { f = await info.h.getFile(); } catch (e) { return; }
     if (!S.chat.offsets.has(name)) {
       if (now - f.lastModified > 12 * 60 * 1000) return;
+      // 首次读取 / 重新开启预警时，以当前文件末尾为起点，只处理之后写入的新消息
+      S.chat.offsets.set(name, f.size);
+      if (f.size === 0) return;
       var utf16 = false;
       try {
         var head = new Uint8Array(await f.slice(0, Math.min(512, f.size)).arrayBuffer());
         utf16 = detectUtf16(head);
       } catch (e) {}
       S.chat.encodings.set(name, utf16);
-      if (f.size === 0) return;
-      var start = Math.max(0, f.size - 49152);
-      if (utf16 && (start % 2)) start--;
-      var buf;
-      try { buf = await f.slice(start).arrayBuffer(); } catch (e) { return; }
+      return;
+    }
+    var prev = S.chat.offsets.get(name);
+    if (f.size > prev) {
+      var chunk;
+      try { chunk = await f.slice(prev).arrayBuffer(); } catch (e) { return; }
       S.chat.offsets.set(name, f.size);
-      var text = decodeChatBuffer(buf, utf16);
-      var lines = text.split(/\r?\n/);
-      if (start > 0 && lines.length) lines.shift();
-      for (var i = 0; i < lines.length; i++) processChatLine(lines[i], name);
-    } else {
-      var prev = S.chat.offsets.get(name);
-      if (f.size > prev) {
-        var chunk;
-        try { chunk = await f.slice(prev).arrayBuffer(); } catch (e) { return; }
-        S.chat.offsets.set(name, f.size);
-        var txt = decodeChatBuffer(chunk, S.chat.encodings.get(name));
-        var ls = txt.split(/\r?\n/);
-        for (var j = 0; j < ls.length; j++) processChatLine(ls[j], name);
-      } else if (f.size < prev) {
-        S.chat.offsets.set(name, f.size);
+      var enc = S.chat.encodings.get(name);
+      if (enc === undefined) {
+        var headBytes = new Uint8Array(chunk.slice(0, Math.min(512, chunk.byteLength)));
+        enc = detectUtf16(headBytes);
+        S.chat.encodings.set(name, enc);
       }
+      var txt = decodeChatBuffer(chunk, enc);
+      var ls = txt.split(/\r?\n/);
+      for (var j = 0; j < ls.length; j++) processChatLine(ls[j], name);
+    } else if (f.size < prev) {
+      S.chat.offsets.set(name, f.size);
     }
   }
 

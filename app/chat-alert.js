@@ -1857,7 +1857,7 @@
 
   function renderJumpMenu() {
     if (!jumpMenuEl) return;
-    var html = '<div class="ca-jump-head">跳到预警星系</div>';
+    var html = '';
     html += S.watchSystems.map(function (idx) {
       var sy = sysInfo[idx];
       if (!sy) return '';
@@ -1928,7 +1928,7 @@
     jumpBtnEl.setAttribute('aria-label', '回到预警星系');
     jumpBtnEl.setAttribute('aria-haspopup', 'menu');
     jumpBtnEl.setAttribute('aria-expanded', 'false');
-    jumpBtnEl.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="4.2"/><circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none"/><path d="M8 1v2.2M8 12.8V15M1 8h2.2M12.8 8H15"/></svg><span class="ca-go-l">预警</span>';
+    jumpBtnEl.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="4.2"/><circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none"/><path d="M8 1v2.2M8 12.8V15M1 8h2.2M12.8 8H15"/></svg>';
     var zme = $('zme');
     if (zme && zme.parentNode === zoom) zoom.insertBefore(jumpBtnEl, zme);
     else zoom.appendChild(jumpBtnEl);
@@ -1965,6 +1965,13 @@
         hideJumpMenu();
         ev.stopPropagation();
       }
+    });
+    document.addEventListener('pointerover', function (ev) {
+      if (!jumpMenuEl || jumpMenuEl.hidden) return;
+      var btn = ev.target && ev.target.closest ? ev.target.closest('button,a,summary,[role="button"]') : null;
+      if (!btn) return;
+      if (jumpMenuEl.contains(btn) || (jumpBtnEl && (btn === jumpBtnEl || jumpBtnEl.contains(btn)))) return;
+      hideJumpMenu();
     });
     window.addEventListener('resize', hideJumpMenu);
     syncWatchJumpButton();
@@ -2336,6 +2343,7 @@
 
   function locateSystem(name) {
     if (!name) return;
+    if (window.WCMapView && typeof window.WCMapView.locate === 'function' && window.WCMapView.locate(name)) return;
     var q = document.getElementById('q');
     if (!q) return;
     q.value = name;

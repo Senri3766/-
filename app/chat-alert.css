@@ -717,18 +717,15 @@
 }
 /* ---------- 地图左侧：回到预警星系按钮与弹出菜单 ---------- */
 .zoom .ca-go-watch {
-  height: auto; min-height: 30px; padding: 3px 4px 2px;
+  height: 30px; min-height: 30px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
   color: #43ff8a !important; border-color: #4d9a6c !important;
 }
 .zoom .ca-go-watch[hidden] { display: none !important; }
-.zoom .ca-go-watch svg { display: block; margin: 0 auto; filter: drop-shadow(0 0 4px rgba(43, 255, 138, .6)); }
-.zoom .ca-go-watch .ca-go-l {
-  display: block; margin-top: 1px; font-size: calc(9px * var(--fz));
-  line-height: 1.05; letter-spacing: .04em;
-}
+.zoom .ca-go-watch svg { display: block; margin: 0; filter: drop-shadow(0 0 4px rgba(43, 255, 138, .6)); }
 .zoom .ca-go-watch.has-many { box-shadow: inset 0 0 0 1px rgba(43, 255, 138, .35); }
 .ca-jump-menu {
-  position: fixed; z-index: 60; min-width: 158px; max-width: 240px;
+  position: fixed; z-index: 60; width: max-content; min-width: 0; max-width: 240px;
   max-height: min(330px, 70vh); overflow: auto; padding: 5px;
   border: 1px solid #2f6a45; border-radius: 8px;
   background: linear-gradient(180deg, #081109, #040805);
@@ -741,15 +738,15 @@
   letter-spacing: .14em; white-space: nowrap;
 }
 .ca-jump-item {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
   width: 100%; padding: 7px 9px; border: 1px solid transparent; border-radius: 6px;
   background: transparent; color: #c9ffdc; font: inherit;
-  font-size: calc(12px * var(--fz)); text-align: left; cursor: pointer;
+  font-size: calc(12px * var(--fz)); text-align: left; cursor: pointer; white-space: nowrap;
 }
 .ca-jump-item:hover, .ca-jump-item:focus-visible {
   background: #2bff8a; color: #03150a; border-color: #2bff8a; outline: none;
 }
-.ca-jump-name { font-weight: 700; letter-spacing: .04em; }
+.ca-jump-name { font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
 .ca-jump-cnt { color: #ff8074; font-size: calc(10px * var(--fz)); white-space: nowrap; }
 .ca-jump-item:hover .ca-jump-cnt, .ca-jump-item:focus-visible .ca-jump-cnt { color: #5a1a12; }
 

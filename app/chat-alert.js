@@ -17,6 +17,19 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  // 敌对 ID / 玩家名 -> zKillboard（KM 网）搜索页
+  function zkillSearchUrl(name) {
+    var q = String(name == null ? '' : name).trim();
+    if (!q || q === '—' || q === '-') return '';
+    return 'https://zkillboard.com/search/' + encodeURIComponent(q) + '/';
+  }
+  function pilotLinkHTML(name) {
+    var raw = String(name == null ? '' : name).trim();
+    if (!raw) raw = '—';
+    var url = zkillSearchUrl(raw);
+    if (!url) return esc(raw);
+    return '<a class="ca-km" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" title="在 zKillboard 搜索 ' + esc(raw) + '">' + esc(raw) + '</a>';
+  }
   function clamp(v, a, b) {
     v = Number(v);
     return isFinite(v) ? Math.max(a, Math.min(b, v)) : a;
@@ -759,14 +772,14 @@
       return {
         kicker: '目标离开 · 黄色预警',
         title: '<span class="ca-b-sys">' + esc(e.sysName) + '</span><span class="ca-b-dist">' + esc(rangeTxt) + '</span>',
-        sub: (e.pilot ? e.pilot + ' · ' : '') + (e.count ? '人数 ' + e.count + ' · ' : '') + '已离开 · ' + fmtClock(new Date(e.ts))
+        sub: (e.pilot ? pilotLinkHTML(e.pilot) + ' · ' : '') + (e.count ? '人数 ' + esc(e.count) + ' · ' : '') + '已离开 · ' + esc(fmtClock(new Date(e.ts)))
       };
     }
     return {
       kicker: e.nv ? '未探明目标 · 橙色预警' : '敌对活动 · 红色预警',
       title: '<span class="ca-b-sys">' + esc(e.sysName) + '</span><span class="ca-b-dist">' + esc(rangeTxt) + '</span>' +
         (e.count ? '<span class="ca-b-cnt">' + esc(e.count) + ' 人</span>' : ''),
-      sub: '敌对 ID：' + e.pilot + ' · ' + e.ship + (e.count ? ' · 人数 ' + e.count : '') + ' · ' + fmtClock(new Date(e.ts))
+      sub: '敌对 ID：' + pilotLinkHTML(e.pilot || '—') + ' · ' + esc(e.ship) + (e.count ? ' · 人数 ' + esc(e.count) : '') + ' · ' + esc(fmtClock(new Date(e.ts)))
     };
   }
 
@@ -780,7 +793,7 @@
     var k = $('caBannerKicker'), t = $('caBannerTitle'), sub = $('caBannerSub'), bar = $('caBannerBar');
     if (k) k.textContent = info.kicker;
     if (t) t.innerHTML = info.title;
-    if (sub) sub.textContent = info.sub;
+    if (sub) sub.innerHTML = info.sub;
 
     banner.className = 'ca-banner ' + sev;
     banner.dataset.kind = sev;
@@ -814,7 +827,8 @@
   }
 
   /* ============================================================
-   * 地图圈：预警星系绿色高亮圈，范围内目标红圈，clr 离开黄圈（持续 yellowSec）
+   * 地图圈：预警星系绿色高亮圈，跳数内目标红圈，跳数外目标黄圈，
+   * clr 离开黄圈（持续 yellowSec）
    * ============================================================ */
   var ringCanvas = null;
   var ringCtx = null;
@@ -978,14 +992,16 @@
     });
     var drawn = new Set();
     S.activeIntel.forEach(function (e, idx) {
-      if (!e || !e.inRange) return;
+      if (!e) return;
+      // 未设置预警星系时不存在“跳数外”概念，不画黄圈
+      if (!e.inRange && !S.watchSystems.length) return;
       var info = sysInfo[idx];
       if (!info) return;
       var sx = info.x * view.k + view.ox, sy = info.y * view.k + view.oy;
       if (sx < -80 || sy < -80 || sx > W + 80 || sy > H + 80) return;
       drawn.add(idx);
       var phase = (sec / 1.6 + (idx % 7) * 0.11) % 1;
-      drawRingShape(ctx, sx, sy, RING_RED, base, phase, 1);
+      drawRingShape(ctx, sx, sy, e.inRange ? RING_RED : RING_YELLOW, base, phase, 1);
     });
     S.leaveRings.forEach(function (r, idx) {
       if (drawn.has(idx)) return;
@@ -1660,7 +1676,7 @@
           (e.count ? '<span class="ca-cnt">' + esc(e.count) + ' 人</span>' : '') +
           (e.nv ? '<span class="ca-nv">未探明</span>' : '') +
         '</div>' +
-        '<div class="ca-target-sub">敌对 ID：' + esc(e.pilot || '—') + (e.ship && e.ship !== '未探明' ? ' · ' + esc(e.ship) : '') + '</div>' +
+        '<div class="ca-target-sub">敌对 ID：' + pilotLinkHTML(e.pilot || '—') + (e.ship && e.ship !== '未探明' ? ' · ' + esc(e.ship) : '') + '</div>' +
         '<div class="ca-target-meta">' + esc(fmtClock(new Date(e.ts))) + ' · ' + esc(chName) + '</div>' +
       '</div>';
     }).join('');
@@ -1678,14 +1694,15 @@
       var isLeave = e.type === 'clr';
       var kind = isLeave ? 'leave' : (e.nv ? 'warn' : 'danger');
       var label = isLeave ? '离开' : (e.nv ? '未探明' : '敌对');
-      var body = isLeave
-        ? ((e.pilot ? e.pilot + ' · ' : '') + '离开')
-        : (e.pilot + (e.ship ? ' · ' + e.ship : '') + (e.count ? ' · ' + e.count + '人' : ''));
+      var pilotHtml = e.pilot ? pilotLinkHTML(e.pilot) : '';
+      var bodyHtml = isLeave
+        ? ((pilotHtml ? pilotHtml + ' · ' : '') + '离开')
+        : ((pilotHtml || '—') + (e.ship ? ' · ' + esc(e.ship) : '') + (e.count ? ' · ' + esc(e.count) + '人' : ''));
       return '<div class="ca-feed-item ' + kind + '">' +
         '<span class="ca-feed-time">' + esc(fmtClock(new Date(e.ts))) + '</span>' +
         '<button type="button" class="ca-linkbtn" data-ca-locate="' + esc(e.sysName) + '">' + esc(e.sysName) + '</button>' +
         '<span class="ca-feed-tag">' + esc(label) + '</span>' +
-        '<span class="ca-feed-body">' + esc(body) + '</span>' +
+        '<span class="ca-feed-body">' + bodyHtml + '</span>' +
       '</div>';
     }).join('');
   }

@@ -346,6 +346,19 @@
 }
 .ca-target-sub { font-size: calc(12px * var(--fz)); color: var(--text); word-break: break-word; }
 .ca-target-meta { font-size: calc(10.5px * var(--fz)); color: var(--dim); }
+.ca-km {
+  color: #ffd24a !important;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 210, 74, .55);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.ca-km:hover, .ca-km:focus-visible {
+  color: #ffe680 !important;
+  text-decoration-color: currentColor;
+  outline: none;
+}
+.ca-banner .ca-km { color: #ffe066 !important; }
 
 .ca-feed-wrap { border-top: 1px solid var(--line-soft); padding-top: 8px; }
 .ca-feed-wrap > .ca-feed-head {

@@ -1345,21 +1345,20 @@
     }, 2000);
   }
 
-  // 解析 EVE 聊天日志行首本地时间：[2026.12.30 08:48:49]
+  // 解析 EVE 聊天日志行首时间：[ 2026.12.30 08:48:49 ]（EVE 日志时间戳为 UTC，与本地 Date.now() 比较时要按 UTC 解析）
   function parseChatLineTime(raw) {
     var s = String(raw == null ? '' : raw).replace(/^\uFEFF/, '');
     var m = s.match(/^\s*\[\s*(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?\s*\]/);
     if (m) {
-      var d = new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
-      return isNaN(d.getTime()) ? null : d.getTime();
+      return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
     }
-    // 兼容只有时分的测试/旧格式，按今天的本地日期补齐；跨零点时回退一天
+    // 兼容只有时分的测试/旧格式，按当前 UTC 日期补齐；跨零点时回退一天
     var t = s.match(/^\s*\[\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*\]/);
     if (t) {
-      var n = new Date();
-      var d2 = new Date(n.getFullYear(), n.getMonth(), n.getDate(), +t[1], +t[2], +(t[3] || 0));
-      if (d2.getTime() > Date.now() + 60 * 1000) d2.setDate(d2.getDate() - 1);
-      return d2.getTime();
+      var now = Date.now(), n = new Date(now);
+      var d2 = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), +t[1], +t[2], +(t[3] || 0));
+      if (d2 > now + 60 * 1000) d2 -= 24 * 3600 * 1000;
+      return d2;
     }
     return null;
   }

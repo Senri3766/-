@@ -10,6 +10,9 @@
   var STRIP_PUNCT = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
   var COUNT_RE = /^[xX×]?(\d{1,3})(\+?)(?:人)?$/;
   var GALAXY_CTX_TTL = 5 * 60 * 1000;
+  // 打开网页时截取的本地时间：早于该时间（及之后重新开启预警之前）的日志消息不再预警
+  var PAGE_START_TS = Date.now();
+  var INITIAL_TAIL_BYTES = 512 * 1024;
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -203,7 +206,9 @@
       lastListTs: 0,
       lastScan: 0,
       lastFile: '',
-      knownOld: new Set()
+      knownOld: new Set(),
+      connectedAt: 0,
+      sinceByChannel: new Map()
     }
   };
 
@@ -1188,8 +1193,14 @@
   function toggleWatchChannel(ch) {
     if (!ch) return;
     var i = S.watchChannels.indexOf(ch);
-    if (i >= 0) S.watchChannels.splice(i, 1);
-    else S.watchChannels.push(ch);
+    if (i >= 0) {
+      S.watchChannels.splice(i, 1);
+      S.chat.sinceByChannel.delete(ch);
+    } else {
+      S.watchChannels.push(ch);
+      // 重新开启该频道预警：只预警此刻之后的新消息，不补播历史
+      S.chat.sinceByChannel.set(ch, Date.now());
+    }
     clearOffsetsForChannel(ch);
     savePrefs();
     scheduleUI();
@@ -1204,6 +1215,8 @@
     } else {
       S.watchChannels = [];
     }
+    S.chat.connectedAt = Date.now();
+    S.chat.sinceByChannel.clear();
     S.chat.offsets.clear();
     S.chat.encodings.clear();
     savePrefs();
@@ -1268,6 +1281,8 @@
     S.chat.knownOld.clear();
     S.chat.uiChannels = [];
     S.chat.lastListTs = 0;
+    S.chat.connectedAt = Date.now();
+    S.chat.sinceByChannel.clear();
     savePrefs();
     startChatPolling();
     scheduleUI();
@@ -1286,6 +1301,9 @@
         S.chat.error = '';
         S.folderName = S.chat.name || S.folderName;
         savePrefs();
+        S.chat.connectedAt = Date.now();
+        S.chat.sinceByChannel.clear();
+        S.chat.offsets.clear();
         startChatPolling();
         scheduleUI();
       } else {
@@ -1308,6 +1326,9 @@
         S.folderName = S.chat.name || S.folderName;
         S.chat.connected = true;
         S.chat.needsPermission = false;
+        S.chat.connectedAt = Date.now();
+        S.chat.sinceByChannel.clear();
+        S.chat.offsets.clear();
         startChatPolling();
       } else {
         S.chat.needsPermission = true;
@@ -1324,10 +1345,44 @@
     }, 2000);
   }
 
-  function processChatLine(line, fileName) {
+  // 解析 EVE 聊天日志行首本地时间：[2026.12.30 08:48:49]
+  function parseChatLineTime(raw) {
+    var s = String(raw == null ? '' : raw).replace(/^\uFEFF/, '');
+    var m = s.match(/^\s*\[\s*(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?\s*\]/);
+    if (m) {
+      var d = new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+      return isNaN(d.getTime()) ? null : d.getTime();
+    }
+    // 兼容只有时分的测试/旧格式，按今天的本地日期补齐；跨零点时回退一天
+    var t = s.match(/^\s*\[\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*\]/);
+    if (t) {
+      var n = new Date();
+      var d2 = new Date(n.getFullYear(), n.getMonth(), n.getDate(), +t[1], +t[2], +(t[3] || 0));
+      if (d2.getTime() > Date.now() + 60 * 1000) d2.setDate(d2.getDate() - 1);
+      return d2.getTime();
+    }
+    return null;
+  }
+
+  function channelAlertSince(fileName) {
+    var ch = channelFromFileName(fileName);
+    var ts = S.chat.sinceByChannel && S.chat.sinceByChannel.get(ch);
+    if (ts) return ts;
+    return S.chat.connectedAt || PAGE_START_TS;
+  }
+
+  function chatLineAfter(rawLine, since) {
+    var ts = parseChatLineTime(rawLine);
+    if (ts == null) return false;
+    // 日志时间戳精确到秒：把开始时间向下取整到秒，避免同一秒内写入的新消息被误过滤
+    return ts >= Math.floor(since / 1000) * 1000;
+  }
+
+  function processChatLine(line, fileName, since) {
     if (!line) return;
     var t = line.trim();
     if (!t) return;
+    if (since != null && !chatLineAfter(t, since)) return;
     ingestIntelLine(t, { source: 'chatlog', file: fileName, ctxKey: fileName });
   }
 
@@ -1335,33 +1390,68 @@
     var name = info.name;
     var f;
     try { f = await info.h.getFile(); } catch (e) { return; }
+    var since = channelAlertSince(name);
     if (!S.chat.offsets.has(name)) {
       if (now - f.lastModified > 12 * 60 * 1000) return;
-      // 首次读取 / 重新开启预警时，以当前文件末尾为起点，只处理之后写入的新消息
-      S.chat.offsets.set(name, f.size);
-      if (f.size === 0) return;
+      // 首次读取 / 重新开启预警：读取文件尾部，但只处理时间戳不早于预警开始时间的消息
       var utf16 = false;
-      try {
-        var head = new Uint8Array(await f.slice(0, Math.min(512, f.size)).arrayBuffer());
-        utf16 = detectUtf16(head);
-      } catch (e) {}
+      if (f.size > 0) {
+        try {
+          var head = new Uint8Array(await f.slice(0, Math.min(512, f.size)).arrayBuffer());
+          utf16 = detectUtf16(head);
+        } catch (e) {}
+      }
+      if (f.size === 0) {
+        S.chat.offsets.set(name, 0);
+        return;
+      }
       S.chat.encodings.set(name, utf16);
+      var tailStart = Math.max(0, f.size - INITIAL_TAIL_BYTES);
+      if (utf16 && (tailStart & 1)) tailStart--;
+      var initBuf;
+      try { initBuf = await f.slice(tailStart).arrayBuffer(); } catch (e) { return; }
+      var initTxt = decodeChatBuffer(initBuf, utf16);
+      var initLs = initTxt.split(/\r?\n/);
+      if (tailStart > 0) initLs.shift();
+      // 未写完的半个 UTF-16 码元留到下轮读取
+      S.chat.offsets.set(name, utf16 && (f.size & 1) ? f.size - 1 : f.size);
+      for (var k = 0; k < initLs.length; k++) processChatLine(initLs[k], name, since);
       return;
     }
     var prev = S.chat.offsets.get(name);
     if (f.size > prev) {
-      var chunk;
-      try { chunk = await f.slice(prev).arrayBuffer(); } catch (e) { return; }
-      S.chat.offsets.set(name, f.size);
       var enc = S.chat.encodings.get(name);
       if (enc === undefined) {
-        var headBytes = new Uint8Array(chunk.slice(0, Math.min(512, chunk.byteLength)));
-        enc = detectUtf16(headBytes);
+        try {
+          var headBytes = new Uint8Array(await f.slice(0, Math.min(512, f.size)).arrayBuffer());
+          enc = detectUtf16(headBytes);
+        } catch (e) { enc = false; }
         S.chat.encodings.set(name, enc);
       }
-      var txt = decodeChatBuffer(chunk, enc);
+      if (enc && (prev & 1)) {
+        prev--;
+        S.chat.offsets.set(name, prev);
+      }
+      var chunk;
+      try { chunk = await f.slice(prev).arrayBuffer(); } catch (e) { return; }
+      // 只消费到最后一个完整换行为止，剩余半行留到下次扫描再解析，避免写入中途截断丢消息
+      var bytes = new Uint8Array(chunk);
+      var lastNl = -1, bi;
+      if (enc) {
+        for (bi = bytes.length - 2; bi >= 0; bi -= 2) {
+          if (bytes[bi] === 10 && bytes[bi + 1] === 0) { lastNl = bi; break; }
+        }
+      } else {
+        for (bi = bytes.length - 1; bi >= 0; bi--) {
+          if (bytes[bi] === 10) { lastNl = bi; break; }
+        }
+      }
+      if (lastNl < 0) return;
+      var end = lastNl + (enc ? 2 : 1);
+      S.chat.offsets.set(name, prev + end);
+      var txt = decodeChatBuffer(chunk.slice(0, end), enc);
       var ls = txt.split(/\r?\n/);
-      for (var j = 0; j < ls.length; j++) processChatLine(ls[j], name);
+      for (var j = 0; j < ls.length; j++) processChatLine(ls[j], name, since);
     } else if (f.size < prev) {
       S.chat.offsets.set(name, f.size);
     }

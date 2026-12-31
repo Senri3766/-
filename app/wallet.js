@@ -689,28 +689,49 @@
     appraisalPending = false;
     resultArea.innerHTML = '<span class="wl-hint">正在解析并请求 ESI 估价（Jita buy 90%），请稍候…</span>';
 
-    // 解析，支持两种格式：
-    //   A. 游戏内机库/仓库复制：名称*\t数量（名称以 * 结尾、制表符、数量；数量为空按 1 件计）
+    // 解析，支持三种格式：
+    //   A. 游戏内机库/仓库复制：名称* + 空白/Tab + 数量（数量可省略，按 1 件计）
     //   B. 契约格式：数量 x 名称
+    //   C. 纯物品名列表（每行按 1 件计）
     var lines = inputText.split(/\r?\n/);
+    var starRegex = /^(.+?)\*+\s*(\d*)$/;
+    var qtyNameRegex = /^(\d+)\s*[xX×]\s*(.+)$/;
+    var tabQtyRegex = /^(.+?)\t+\s*(\d+)$/;
     var agg = new Map();
-    var qtyNameRegex = /^(\d+)\s*x\s*(.+)$/;
+    var loose = [];
     for (var li = 0; li < lines.length; li++) {
       var s = lines[li].trim();
       if (!s) continue;
-      var name = null, qty = 0;
-      var qm = s.match(qtyNameRegex);
-      if (qm) {
-        qty = parseInt(qm[1], 10);
-        name = qm[2].replace(/\*+$/, '').trim();
+      var name = null, qty = 1;
+      var sm = s.match(starRegex);
+      if (sm) {
+        name = sm[1].trim();
+        qty = sm[2] ? parseInt(sm[2], 10) : 1;
       } else {
-        var parts = s.split('\t');
-        name = (parts[0] || '').replace(/\*+$/, '').trim();
-        var qtyStr = (parts.length > 1 ? parts[1] : '').trim();
-        qty = parseInt(qtyStr, 10);
-        if (!qty || qty < 0) qty = 1; // 空数量按 1 件计
+        var qm = s.match(qtyNameRegex);
+        if (qm) {
+          qty = parseInt(qm[1], 10);
+          name = qm[2].replace(/\*+$/, '').trim();
+        } else {
+          var tm = s.match(tabQtyRegex);
+          if (tm) {
+            name = tm[1].replace(/\*+$/, '').trim();
+            qty = parseInt(tm[2], 10);
+          } else {
+            loose.push(s);
+            continue;
+          }
+        }
       }
+      if (!qty || qty < 0) qty = 1; // 空数量按 1 件计
       if (name) agg.set(name, (agg.get(name) || 0) + qty);
+    }
+    // 夹带容器/仓库标题行时只取规范物品行；整段都是纯物品名时才按每行 1 件计
+    if (agg.size === 0 && loose.length > 0) {
+      for (var lk = 0; lk < loose.length; lk++) {
+        var ln = loose[lk].replace(/\*+$/, '').trim();
+        if (ln) agg.set(ln, (agg.get(ln) || 0) + 1);
+      }
     }
     var items = [];
     agg.forEach(function (qty, name) { items.push({ name: name, qty: qty, typeId: null }); });
@@ -723,10 +744,22 @@
     try {
       // 1. 解析 type_id：优先用本地中文映射表（完整、可靠），未命中再走 ESI 兜底
       var TYPES = (typeof EVE_TYPES_ZH !== 'undefined') ? EVE_TYPES_ZH : {};
+      var normTypes = null;
+      var typeKey = function (v) { return String(v || '').replace(/\s+/g, '').toLowerCase(); };
+      var findLocalTypeId = function (itemName) {
+        if (Object.prototype.hasOwnProperty.call(TYPES, itemName)) return TYPES[itemName];
+        if (!normTypes) {
+          normTypes = {};
+          for (var tk in TYPES) {
+            if (Object.prototype.hasOwnProperty.call(TYPES, tk)) normTypes[typeKey(tk)] = TYPES[tk];
+          }
+        }
+        return normTypes[typeKey(itemName)] || null;
+      };
       var unresolved = [];
       for (var ii = 0; ii < items.length; ii++) {
-        if (TYPES[items[ii].name]) { items[ii].typeId = TYPES[items[ii].name]; }
-        else { unresolved.push(items[ii].name); }
+        items[ii].typeId = findLocalTypeId(items[ii].name);
+        if (!items[ii].typeId) unresolved.push(items[ii].name);
       }
       if (unresolved.length > 0) {
         try {
@@ -735,13 +768,16 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(unresolved)
           });
+          if (!idsRes.ok) throw new Error('HTTP ' + idsRes.status);
           var idsData = await idsRes.json();
           if (idsData.inventory_types) {
+            var esiNames = {};
             for (var ti = 0; ti < idsData.inventory_types.length; ti++) {
               var type = idsData.inventory_types[ti];
-              for (var ij = 0; ij < items.length; ij++) {
-                if (!items[ij].typeId && items[ij].name === type.name) items[ij].typeId = type.id;
-              }
+              esiNames[typeKey(type.name)] = type.id;
+            }
+            for (var ij = 0; ij < items.length; ij++) {
+              if (!items[ij].typeId) items[ij].typeId = esiNames[typeKey(items[ij].name)] || null;
             }
           }
         } catch (e) { /* 忽略兜底失败 */ }
@@ -758,11 +794,20 @@
           var item = items[idx];
           if (!item.typeId) { result[idx] = { err: '未找到物品ID' }; continue; }
           try {
-            var res = await fetch(ESI_BASE_URL + '/markets/' + JITA_REGION_ID + '/orders/?type_id=' + item.typeId + '&order_type=buy&datasource=tranquility');
-            var orders = await res.json();
-            if (orders && orders.length > 0) {
+            var orders = null;
+            for (var attempt = 0; attempt < 2 && orders === null; attempt++) {
+              try {
+                var res = await fetch(ESI_BASE_URL + '/markets/' + JITA_REGION_ID + '/orders/?type_id=' + item.typeId + '&order_type=buy&datasource=tranquility');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                orders = await res.json();
+              } catch (fe) {
+                if (attempt === 1) throw fe;
+                await new Promise(function (resolve) { setTimeout(resolve, 350); });
+              }
+            }
+            if (Array.isArray(orders) && orders.length > 0) {
               var maxBuy = orders.reduce(function (acc, o) { return o.price > acc ? o.price : acc; }, 0);
-              result[idx] = { unit: Math.round(maxBuy * APPRAISAL_FACTOR) };
+              result[idx] = maxBuy > 0 ? { unit: Math.round(maxBuy * APPRAISAL_FACTOR) } : { err: '吉他无买单' };
             } else {
               result[idx] = { err: '吉他无买单' };
             }
@@ -791,7 +836,7 @@
       appraisalCount = priced;
       resultArea.innerHTML =
         '<div class="section-title" style="margin-top:4px;">估价总额：<span class="tag">' + appraisalFmt(total) + ' 星币</span></div>' +
-        '<div class="wl-hint" style="margin-top:4px;">共 ' + items.length + ' 种物品，成功估价 ' + priced + ' 种' + (failed > 0 ? '，未识别 ' + failed + ' 种' : '') + '；空数量按 1 件计。</div>';
+        '<div class="wl-hint" style="margin-top:4px;">共 ' + items.length + ' 种物品，成功估价 ' + priced + ' 种' + (failed > 0 ? '，未识别 ' + failed + ' 种' : '') + '；未填数量按 1 件计。</div>';
       render();
     } catch (e) {
       resultArea.innerHTML = '<span class="wl-hint">请求 ESI 失败：' + esc(e.message) + '</span>';

@@ -2729,6 +2729,8 @@
     if (inited) return;
     inited = true;
     if (!$('chatAlertCard')) return;
+    /* 手机端只保留星图与塌洞助手：不初始化频道预警，也不读取日志或弹窗 */
+    if (window.matchMedia && window.matchMedia('(max-width: 860px)').matches) return;
     loadShipSet();
     if (S.settings.notify && (!('Notification' in window) || Notification.permission !== 'granted')) {
       S.settings.notify = false;

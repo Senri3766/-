@@ -220,3 +220,30 @@ html:not([data-view-screen="local"]) #localAlertCard{ display:none !important; }
 
 /* 星图底部操作提示避开左下角角标，保持与舞台安全内边距一致 */
 #stage .hint{ left:32px; bottom:16px; }
+
+/* =====================================================================
+ *  手机端精简：只保留星图与塌洞助手，隐藏两类预警与收支助手
+ * ===================================================================== */
+@media (max-width:860px){
+  #mapSw,
+  #caPauseWrap,
+  #chatAlertCard,
+  #localAlertCard,
+  #localView,
+  #sideNav .sn[data-card="chatalert"],
+  #sideNav .sn[data-card="local"],
+  #ctxChatAlert,
+  #caBanner,
+  #caToast,
+  #caRings,
+  #caReminderSec,
+  #lookPop .ca-reminder,
+  .wallet-layer{ display:none !important; }
+  /* 塌洞助手保留为右下角唯一悬浮图标，占原收支助手位置 */
+  .wh-layer .wh-fab{ right:12px; bottom:10px; width:42px; height:42px; }
+  .wh-layer .wh-fab svg{ width:23px; height:23px; }
+}
+@media (max-width:640px){
+  .wh-layer .wh-fab{ right:10px; bottom:10px; width:40px; height:40px; }
+  .wh-layer .wh-fab svg{ width:21px; height:21px; }
+}

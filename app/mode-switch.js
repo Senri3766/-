@@ -40,6 +40,10 @@
   function isMobileLayout(){
     return !!(window.matchMedia && window.matchMedia('(max-width: 1060px)').matches);
   }
+  /* 手机端只提供星图与塌洞助手：预警与收支助手全部停用并隐藏 */
+  function isPhoneView(){
+    return !!(window.matchMedia && window.matchMedia('(max-width: 860px)').matches);
+  }
   function setScreenAttr(){
     if(htmlEl) htmlEl.setAttribute('data-view-screen', view === 'local' ? 'local' : 'map');
   }
@@ -333,6 +337,8 @@
 
   function applyMode(next, opts){
     opts = opts || {};
+    var phone = isPhoneView();
+    if(phone) next = 'star';
     if(next !== 'star' && next !== 'local') next = 'star';
     if(next === mode && !opts.force){
       if(next === 'local') showLocalView();
@@ -352,14 +358,15 @@
     } else {
       showMapView('map');
       if(window.LocalAlert && window.LocalAlert.pause) window.LocalAlert.pause();
-      if(window.WCChatAlert && window.WCChatAlert.resume) window.WCChatAlert.resume();
+      if(!phone && window.WCChatAlert && window.WCChatAlert.resume) window.WCChatAlert.resume();
     }
     syncTabs();
     announce('hello');
-    if(!opts.silent) setTimeout(checkPeers, 320);
+    if(!phone && !opts.silent) setTimeout(checkPeers, 320);
   }
 
   function requestMode(next){
+    if(isPhoneView()) return;
     if(next !== 'star' && next !== 'local') return;
     if(next === mode){
       if(next === 'local') showLocalView();
@@ -401,6 +408,7 @@
 
   /* ---------- 多标签页同时使用两个预警时的提醒 ---------- */
   function activePeerModes(){
+    if(isPhoneView()) return [];
     var now = Date.now(), list = [];
     for(var id in peers){
       if(!Object.prototype.hasOwnProperty.call(peers, id)) continue;
@@ -412,7 +420,7 @@
     return list;
   }
   function checkPeers(){
-    if(!mode) return;
+    if(isPhoneView() || !mode) return;
     var list = activePeerModes();
     if(!list.length) return;
     for(var i = 0; i < list.length; i++){
@@ -474,13 +482,15 @@
   }
 
   function announce(type){
-    if(!channel || !mode) return;
+    if(isPhoneView() || !channel || !mode) return;
     try { channel.postMessage({ type: type || 'hello', id: tabId, mode: mode, ts: Date.now() }); } catch(e){}
   }
   function setupChannel(){
+    if(isPhoneView()) return;
     if(typeof BroadcastChannel === 'undefined') return;
     try { channel = new BroadcastChannel('eve-web-assistant-tabs'); } catch(e){ channel = null; return; }
     channel.onmessage = function(ev){
+      if(isPhoneView()) return;
       var d = ev.data || {};
       if(!d.id || d.id === tabId) return;
       if(d.type === 'bye'){ delete peers[d.id]; return; }
@@ -494,6 +504,23 @@
       }
     };
     try { channel.postMessage({ type: 'bye', id: tabId, mode: mode }); } catch(e){}
+  }
+
+  /* 手机端始终停留在星图；若从宽屏切到手机宽度，立即退出预警/虫洞链等视图 */
+  function enforcePhoneHome(){
+    if(!isPhoneView()) return;
+    if(window.WCChatAlert && window.WCChatAlert.pause) window.WCChatAlert.pause();
+    if(window.LocalAlert && window.LocalAlert.pause) window.LocalAlert.pause();
+    if(mode !== 'star' || view !== 'map'){
+      mode = 'star';
+      saveScreenMode(mode);
+      htmlEl.setAttribute('data-view-mode', mode);
+      document.title = MODE_TITLE[mode];
+      showMapView('map');
+      syncTabs();
+    }
+    if(localView) localView.hidden = true;
+    if(app) app.classList.remove('mode-hidden');
   }
 
   function init(){
@@ -531,12 +558,13 @@
     watchLocalNav();
     watchStageSize();
     window.addEventListener('resize', function(){
+      enforcePhoneHome();
       onViewportResize();
       schedulePosition();
     });
     // 本地预警屏折叠右侧栏后，点击星图的「展开工具」按钮时优先恢复本地预警卡片
     document.addEventListener('click', function(e){
-      if(view !== 'local' || isMobileLayout()) return;
+      if(view !== 'local' || isMobileLayout() || isPhoneView()) return;
       var t = e.target && e.target.closest ? e.target.closest('#toolsOpen') : null;
       if(!t) return;
       e.preventDefault();
@@ -547,26 +575,35 @@
     }, true);
 
     var initial = 'star';
-    try {
-      var q = new URLSearchParams(location.search);
-      if(q.get('mode') === 'local' || location.hash === '#local') initial = 'local';
-      else if(q.get('mode') === 'star') initial = 'star';
-      else {
-        var savedMode = loadScreenMode();
-        if(savedMode) initial = savedMode;
-      }
-    } catch(e){}
+    if(!isPhoneView()){
+      try {
+        var q = new URLSearchParams(location.search);
+        if(q.get('mode') === 'local' || location.hash === '#local') initial = 'local';
+        else if(q.get('mode') === 'star') initial = 'star';
+        else {
+          var savedMode = loadScreenMode();
+          if(savedMode) initial = savedMode;
+        }
+      } catch(e){}
+    }
     applyMode(initial, { force: true });
     window.addEventListener('pagehide', function(){ announce('bye'); });
     window.addEventListener('beforeunload', function(){ announce('bye'); });
-    setInterval(function(){ announce('beat'); }, 15000);
+    if(!isPhoneView()) setInterval(function(){ announce('beat'); }, 15000);
   }
 
   window.EVEModeSwitch = {
     getMode: function(){ return mode; },
     getView: function(){ return view; },
     setMode: requestMode,
-    setView: function(sub){ if(sub === 'local'){ if(mode === 'local') showLocalView(); } else showMapView(sub); },
+    setView: function(sub){
+      if(isPhoneView()){
+        if(sub !== 'map') return;
+        showMapView('map');
+        return;
+      }
+      if(sub === 'local'){ if(mode === 'local') showLocalView(); } else showMapView(sub);
+    },
     _debug: { applyMode: applyMode, peers: peers, checkPeers: checkPeers }
   };
 

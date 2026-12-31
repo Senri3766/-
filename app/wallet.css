@@ -411,8 +411,15 @@
 .wallet-layer .wl-head-switch-t{
   font-family:var(--wl-mono); font-size:12px; letter-spacing:.02em;
   color:color-mix(in srgb,var(--wl-amber) 72%,#c9ffdc); white-space:nowrap;
+  transition:color .15s;
 }
 .wallet-layer .wl-head-switch:hover .wl-head-switch-t{color:#f2fff7}
+/* 垃圾估价折叠开关：绿色展开 / 黄色收起 */
+.wallet-layer .wl-head-switch.wl-fold-switch{--lc:var(--wl-amber); margin-left:2px}
+.wallet-layer .wl-head-switch.wl-fold-switch:has(input:checked){--lc:var(--wl-pb)}
+.wallet-layer .wl-fold-switch .wl-head-switch-t{color:color-mix(in srgb,var(--wl-amber) 72%,#c9ffdc)}
+.wallet-layer .wl-fold-switch:has(input:checked) .wl-head-switch-t{color:color-mix(in srgb,var(--wl-pb) 76%,#c9ffdc)}
+.wallet-layer .wl-fold-switch:hover .wl-head-switch-t{color:#f2fff7}
 
 
 /* 收益历史：清除全部历史按钮与页内确认条 */

@@ -411,14 +411,16 @@
   }
   function setAppraisalOpen(nextOpen) {
     var card = document.getElementById('appraisalCard');
-    var headEl = document.getElementById('appraisalHead');
     var body = document.getElementById('appraisalBodyWrap');
-    if (!card || !headEl || !body) return;
+    var fold = document.getElementById('appraisalFoldToggle');
+    if (!card || !body) return;
     var openNow = !!nextOpen;
     card.classList.toggle('is-collapsed', !openNow);
     body.hidden = !openNow;
-    headEl.setAttribute('aria-expanded', openNow ? 'true' : 'false');
-    headEl.title = openNow ? '收起垃圾估价' : '展开垃圾估价';
+    if (fold) {
+      fold.checked = openNow;
+      if (fold.parentElement) fold.parentElement.title = openNow ? '点击收起垃圾估价' : '点击展开垃圾估价';
+    }
   }
 
   // ---------- 本地收益历史（按日期保存） ----------
@@ -1005,18 +1007,10 @@
   document.getElementById('btnParse').addEventListener('click', function () {
     run(document.getElementById('input').value);
   });
-  var appraisalHead = document.getElementById('appraisalHead');
-  if (appraisalHead) {
-    appraisalHead.addEventListener('click', function (e) {
-      if (e.target && e.target.closest && e.target.closest('button, label.wl-head-switch, input')) return;
-      setAppraisalOpen(!appraisalIsOpen());
-    });
-    appraisalHead.addEventListener('keydown', function (e) {
-      if (e.target !== appraisalHead) return;
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        setAppraisalOpen(!appraisalIsOpen());
-      }
+  var appraisalFoldToggle = document.getElementById('appraisalFoldToggle');
+  if (appraisalFoldToggle) {
+    appraisalFoldToggle.addEventListener('change', function () {
+      setAppraisalOpen(this.checked);
     });
   }
   var historyHead = document.getElementById('historyHead');

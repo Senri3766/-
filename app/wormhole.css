@@ -1,0 +1,141 @@
+/* 虫洞质量计算器 · 星图浮游窗（作用域全部限定在 .wh-layer 内） */
+.wh-layer{
+  --wh-glow:43,255,138;
+  --wh-bg:#040805; --wh-panel:#07120b; --wh-well:#030704;
+  --wh-line:#1a3d28; --wh-line-2:#2f6a45; --wh-line-3:#4d9a6c;
+  --wh-text:#c9ffdc; --wh-muted:#6cc28d; --wh-muted-2:#48865f;
+  --wh-pb:#2bff8a; --wh-pb-2:#a6ffcb;
+  --wh-data:#6ea8dc; --wh-amber:#d39a45;
+  --wh-ui:"Cascadia Mono","Consolas","Courier New","Liberation Mono","DejaVu Sans Mono","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",monospace;
+  --wh-mono:"Cascadia Mono","Consolas","Courier New","Liberation Mono","DejaVu Sans Mono","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",monospace;
+  position:fixed; inset:0; z-index:610; pointer-events:none;
+  font-family:var(--wh-ui); color:var(--wh-text); font-size:12px; line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+.wh-layer,.wh-layer *{box-sizing:border-box}
+.wh-layer [hidden]{display:none !important}
+
+/* ---------- 最小化后的虫洞跃迁 logo 按钮 ---------- */
+.wh-fab{
+  position:fixed; right:18px; bottom:82px; z-index:2; pointer-events:auto;
+  width:54px; height:54px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center;
+  border-radius:13px; border:1px solid var(--wh-pb); cursor:pointer;
+  color:var(--wh-pb-2); background:linear-gradient(180deg,#0b1a10 0%,#050c07 100%);
+  box-shadow:0 0 0 1px rgba(0,0,0,.8), 0 0 22px rgba(var(--wh-glow),.25), inset 0 0 18px rgba(0,0,0,.55);
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .12s;
+}
+.wh-fab svg{width:29px; height:29px; display:block; filter:drop-shadow(0 0 6px rgba(var(--wh-glow),.55))}
+.wh-fab:hover{color:#f2fff7; background:linear-gradient(180deg,#10271a 0%,#07130c 100%); box-shadow:0 0 0 1px rgba(0,0,0,.8), 0 0 28px rgba(var(--wh-glow),.55), inset 0 0 18px rgba(0,0,0,.4)}
+.wh-fab:active{transform:translateY(1px)}
+.wh-fab:focus-visible{outline:2px solid var(--wh-pb-2); outline-offset:3px}
+
+/* ---------- 浮游窗口 ---------- */
+.wh-win{
+  position:fixed; left:0; top:0; z-index:3; pointer-events:auto;
+  width:var(--wh-w, min(860px, calc(100vw - 24px))); max-width:calc(100vw - 24px);
+  height:var(--wh-h, min(680px, calc(100vh - 86px))); max-height:calc(100vh - 12px);
+  min-width:min(520px, calc(100vw - 24px)); min-height:0;
+  display:flex; flex-direction:column; overflow:hidden;
+  border-radius:14px; border:1px solid var(--wh-line-3);
+  background:linear-gradient(180deg,#06100a 0%,#040805 60%,#030604 100%);
+  box-shadow:
+    0 0 0 1px rgba(0,0,0,.9),
+    0 18px 58px rgba(0,0,0,.82),
+    0 0 34px rgba(var(--wh-glow),.12),
+    inset 0 0 64px rgba(0,0,0,.45);
+  color:var(--wh-text); font-family:var(--wh-ui); font-size:12px; line-height:1.5;
+}
+.wh-layer .wh-head{
+  flex:none; display:flex; align-items:center; gap:10px; min-height:50px; padding:8px 10px 8px 14px;
+  background:linear-gradient(180deg,rgba(9,22,14,.98),rgba(4,10,6,.98));
+  border-bottom:1px solid var(--wh-line-2); position:relative;
+  cursor:move; touch-action:none; user-select:none; -webkit-user-select:none;
+}
+.wh-layer .wh-head::after{content:""; position:absolute; left:0; bottom:-1px; width:220px; height:2px; pointer-events:none;
+  background:linear-gradient(90deg,var(--wh-pb),rgba(var(--wh-glow),0)); box-shadow:0 0 10px rgba(var(--wh-glow),.75)}
+.wh-head-ico{flex:none; display:inline-flex; color:var(--wh-pb); filter:drop-shadow(0 0 6px rgba(var(--wh-glow),.55))}
+.wh-head-ico svg{width:27px; height:27px; display:block}
+.wh-head-text{display:flex; flex-direction:column; min-width:0; flex:1 1 auto}
+.wh-title{margin:0; font-family:var(--wh-ui); font-size:16px; font-weight:700; letter-spacing:.04em; color:var(--wh-pb-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.35; text-shadow:0 0 10px rgba(var(--wh-glow),.45)}
+.wh-layer .wh-actions{flex:none; display:flex; align-items:center; gap:6px; margin-left:2px}
+.wh-layer .wh-head-btn{
+  height:28px; padding:0 11px; margin:0; display:inline-flex; align-items:center; justify-content:center;
+  border-radius:6px; cursor:pointer; white-space:nowrap;
+  font-family:var(--wh-ui); font-size:12px; font-weight:600; line-height:1; letter-spacing:0;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+.wh-layer .wh-settings{
+  --lc:var(--wh-amber);
+  border:1px solid color-mix(in srgb,var(--lc) 30%,#0e2116);
+  background:color-mix(in srgb,var(--lc) 8%,transparent);
+  color:color-mix(in srgb,var(--lc) 78%,#c9ffdc);
+  box-shadow:inset 2px 0 0 color-mix(in srgb,var(--lc) 55%,transparent);
+  text-shadow:none;
+}
+.wh-layer .wh-settings:hover,
+.wh-layer .wh-settings[aria-expanded="true"]{
+  color:#f2fff7; border-color:var(--lc);
+  background:color-mix(in srgb,var(--lc) 16%,#06100a);
+  box-shadow:inset 2px 0 0 var(--lc),0 0 10px color-mix(in srgb,var(--lc) 18%,transparent);
+}
+.wh-layer .wh-min{
+  width:32px; padding:0;
+  border:1px solid color-mix(in srgb,var(--wh-data) 32%,#0e2116);
+  background:color-mix(in srgb,var(--wh-data) 8%,transparent);
+  color:color-mix(in srgb,var(--wh-data) 80%,#c9ffdc);
+  font-family:var(--wh-mono); font-size:17px; font-weight:700;
+  box-shadow:inset 2px 0 0 color-mix(in srgb,var(--wh-data) 55%,transparent);
+  text-shadow:none;
+}
+.wh-layer .wh-min:hover{
+  color:#f2fff7; border-color:var(--wh-data);
+  background:color-mix(in srgb,var(--wh-data) 18%,#06100a);
+  box-shadow:inset 2px 0 0 var(--wh-data),0 0 10px color-mix(in srgb,var(--wh-data) 18%,transparent);
+}
+.wh-layer .wh-head-btn:focus-visible{outline:2px solid var(--lc,var(--wh-data)); outline-offset:2px}
+
+.wh-body{
+  flex:1 1 auto; min-height:0; position:relative; overflow:hidden;
+  background:#040805;
+}
+.wh-frame{
+  display:block; width:100%; height:100%; border:0; margin:0; padding:0;
+  background:#040805; color-scheme:dark;
+}
+
+/* ---------- 右下角手动拖拽调整宽高：与钱包窗口同一款角标 ---------- */
+.wh-layer .wh-resize{
+  position:absolute; right:0; bottom:0; width:20px; height:20px; z-index:6;
+  cursor:nwse-resize; touch-action:none; user-select:none; -webkit-user-select:none;
+  border-bottom-right-radius:13px; color:rgba(255,214,102,.62);
+}
+.wh-layer .wh-resize::after{
+  content:""; position:absolute; right:3px; bottom:3px; width:13px; height:13px;
+  background:linear-gradient(135deg,transparent 0 40%,currentColor 40% 52%,transparent 52% 62%,currentColor 62% 74%,transparent 74% 84%,currentColor 84% 96%,transparent 96%);
+  opacity:.68; transition:opacity .15s,filter .15s;
+}
+.wh-layer .wh-resize:hover,
+.wh-layer .wh-resize.is-dragging{color:#ffd666}
+.wh-layer .wh-resize:hover::after,
+.wh-layer .wh-resize.is-dragging::after{
+  opacity:1; filter:drop-shadow(0 0 4px rgba(255,214,102,.65));
+}
+.wh-layer .wh-resize.is-dragging{cursor:nwse-resize}
+
+@media (max-width:560px){
+  .wh-fab{width:48px; height:48px; right:12px; bottom:72px; border-radius:12px}
+  .wh-fab svg{width:25px; height:25px}
+  .wh-layer .wh-head{padding:7px 8px 7px 10px; gap:8px; min-height:46px}
+  .wh-layer .wh-title{font-size:15px; letter-spacing:.02em}
+  .wh-layer .wh-head-btn{height:26px; padding:0 9px; font-size:11px}
+  .wh-layer .wh-min{width:30px}
+  .wh-layer .wh-win{height:var(--wh-h, min(680px, calc(100vh - 74px))); min-height:0}
+}
+
+/* 右下角入口：与收支助手横向并排的小图标（两个页面统一） */
+.wh-layer .wh-fab{right:62px; bottom:10px; z-index:3; width:42px; height:42px; border-radius:11px}
+.wh-layer .wh-fab svg{width:23px; height:23px}
+@media (max-width:640px){
+  .wh-layer .wh-fab{right:58px; bottom:10px; width:40px; height:40px}
+  .wh-layer .wh-fab svg{width:21px; height:21px}
+}

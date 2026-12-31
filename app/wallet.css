@@ -1,0 +1,472 @@
+/* EVE 钱包日志 · 星图浮游窗（作用域全部限定在 .wallet-layer 内） */
+.wallet-layer{
+  --wl-desk:#050805;
+  --wl-bg:#040805; --wl-bg-2:#06100a;
+  --wl-panel:#081109; --wl-panel-2:#0a150c; --wl-panel-head:#0d1a10; --wl-well:#030704;
+  --wl-line:#1a3d28; --wl-line-2:#2f6a45; --wl-line-3:#4d9a6c;
+  --wl-text:#c9ffdc; --wl-text-2:#a7f4c0; --wl-muted:#6cc28d; --wl-muted-2:#48865f;
+  --wl-pb:#2bff8a; --wl-pb-2:#a6ffcb; --wl-pb-3:#19c765; --wl-pb-ink:#03150a;
+  --wl-red:#ff4a2a; --wl-red-2:#ff8a6d; --wl-red-bright:#ff7055;
+  --wl-glow:43,255,138;
+  --wl-good:#5fae7b; --wl-data:#6ea8dc; --wl-make:#6fd0c8; --wl-amber:#d39a45;
+  --wl-alarm:#d94840; --wl-hot:#e0884f; --wl-thera:#b08ad8;
+  --wl-mono:"Cascadia Mono","Consolas","Courier New","Liberation Mono","DejaVu Sans Mono","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",monospace;
+  --wl-sans:"Cascadia Mono","Consolas","Courier New","Liberation Mono","DejaVu Sans Mono","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",monospace;
+  --wl-fs-micro:9.5px; --wl-fs-label:10.5px; --wl-fs-body:12px; --wl-fs-title:13px; --wl-fs-num:16px;
+  position:fixed; inset:0; z-index:600; pointer-events:none;
+  font-family:var(--wl-sans); color:var(--wl-text); font-size:var(--wl-fs-body); line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+.wallet-layer,.wallet-layer *{box-sizing:border-box}
+.wallet-layer button,.wallet-layer input,.wallet-layer select,.wallet-layer textarea{font:inherit; color:inherit}
+.wallet-layer [hidden]{display:none!important}
+.wallet-layer ::selection{background:rgba(var(--wl-glow),.35); color:#f2fff8}
+
+/* ---------- 最小化后的钱包 logo 按钮 ---------- */
+.wallet-fab{
+  position:fixed; right:18px; bottom:18px; z-index:2; pointer-events:auto;
+  width:54px; height:54px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center;
+  border-radius:13px; border:1px solid var(--wl-pb); cursor:pointer;
+  color:var(--wl-pb-2); background:linear-gradient(180deg,#0b1a10 0%,#050c07 100%);
+  box-shadow:0 0 0 1px rgba(0,0,0,.8), 0 0 22px rgba(var(--wl-glow),.25), inset 0 0 18px rgba(0,0,0,.55);
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .12s;
+}
+.wallet-fab svg{width:27px; height:27px; display:block; filter:drop-shadow(0 0 6px rgba(var(--wl-glow),.55))}
+.wallet-fab:hover{color:#f2fff7; background:linear-gradient(180deg,#10271a 0%,#07130c 100%); box-shadow:0 0 0 1px rgba(0,0,0,.8), 0 0 28px rgba(var(--wl-glow),.55), inset 0 0 18px rgba(0,0,0,.4)}
+.wallet-fab:active{transform:translateY(1px)}
+.wallet-fab:focus-visible{outline:2px solid var(--wl-pb-2); outline-offset:3px}
+
+/* ---------- 浮游窗口 ---------- */
+.wallet-win{
+  position:fixed; left:0; top:0; z-index:3; pointer-events:auto;
+  width:var(--wl-w, min(500px, calc(100vw - 24px))); max-width:calc(100vw - 24px);
+  height:var(--wl-h, min(650px, calc(100vh - 86px))); max-height:calc(100vh - 12px);
+  min-width:min(500px, calc(100vw - 24px)); min-height:0;
+  display:flex; flex-direction:column; overflow:hidden;
+  border-radius:14px; border:1px solid var(--wl-line-3);
+  background:
+    radial-gradient(800px 420px at 50% -8%, rgba(var(--wl-glow),.13), transparent 62%),
+    linear-gradient(180deg,#06100a 0%,#040805 60%,#030604 100%);
+  box-shadow:
+    0 0 0 1px rgba(0,0,0,.9),
+    0 18px 58px rgba(0,0,0,.82),
+    0 0 34px rgba(var(--wl-glow),.12),
+    inset 0 0 64px rgba(0,0,0,.45);
+  color:var(--wl-text); font-family:var(--wl-sans); font-size:var(--wl-fs-body); line-height:1.55;
+  user-select:text; -webkit-user-select:text;
+}
+.wallet-layer .wallet-head{
+  flex:none; display:flex; align-items:center; gap:10px; min-height:50px; padding:8px 10px 8px 14px;
+  background:linear-gradient(180deg,rgba(9,22,14,.98),rgba(4,10,6,.98));
+  border-bottom:1px solid var(--wl-line-2); position:relative;
+  cursor:move; touch-action:none; user-select:none; -webkit-user-select:none;
+}
+.wallet-layer .wallet-head::after{content:""; position:absolute; left:0; bottom:-1px; width:220px; height:2px; pointer-events:none;
+  background:linear-gradient(90deg,var(--wl-pb),rgba(var(--wl-glow),0)); box-shadow:0 0 10px rgba(var(--wl-glow),.75)}
+.wallet-head-ico{flex:none; display:inline-flex; color:var(--wl-pb); filter:drop-shadow(0 0 6px rgba(var(--wl-glow),.55))}
+.wallet-head-ico svg{width:25px; height:25px; display:block}
+.wallet-head-text{display:flex; flex-direction:column; min-width:0; flex:1 1 auto}
+.wallet-kicker{font-family:var(--wl-mono); font-size:9.5px; letter-spacing:.24em; color:var(--wl-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25}
+.wallet-title{margin:0; font-family:var(--wl-mono); font-size:15px; font-weight:800; letter-spacing:.12em; color:var(--wl-pb-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.35; text-shadow:0 0 10px rgba(var(--wl-glow),.55)}
+.wallet-title span{color:var(--wl-pb)}
+.wallet-model{flex:none; font-family:var(--wl-mono); font-size:9.5px; font-weight:800; letter-spacing:.13em; white-space:nowrap; padding:3px 7px; border-radius:3px; background:linear-gradient(180deg,#9dffc4,#2bdc80); color:var(--wl-pb-ink); box-shadow:0 0 12px rgba(var(--wl-glow),.35)}
+.wallet-layer .wallet-actions{flex:none; display:flex; align-items:center; gap:6px; margin-left:2px}
+.wallet-layer .wallet-min{
+  width:32px; height:28px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center;
+  border-radius:6px; border:1px solid color-mix(in srgb,var(--wl-data) 32%,#0e2116);
+  background:color-mix(in srgb,var(--wl-data) 8%,transparent);
+  color:color-mix(in srgb,var(--wl-data) 80%,#c9ffdc);
+  font-family:var(--wl-mono); font-size:17px; font-weight:800; line-height:1; cursor:pointer;
+  box-shadow:inset 2px 0 0 color-mix(in srgb,var(--wl-data) 55%,transparent);
+  text-shadow:none; transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+.wallet-layer .wallet-min:hover{color:#f2fff7; border-color:var(--wl-data); background:color-mix(in srgb,var(--wl-data) 18%,#06100a); box-shadow:inset 2px 0 0 var(--wl-data),0 0 10px color-mix(in srgb,var(--wl-data) 18%,transparent)}
+.wallet-layer .wallet-min:focus-visible{outline:2px solid var(--wl-data); outline-offset:2px}
+
+.wallet-body{
+  flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; padding:10px 12px 12px;
+  background:radial-gradient(900px 520px at 50% -6%,rgba(var(--wl-glow),.07),transparent 62%);
+  user-select:text; -webkit-user-select:text;
+  scrollbar-width:thin; scrollbar-color:#1e5136 #06100a;
+}
+.wallet-body::-webkit-scrollbar{width:10px; height:10px}
+.wallet-body::-webkit-scrollbar-track{background:#06100a}
+.wallet-body::-webkit-scrollbar-thumb{background:#1e5136; border:2px solid #06100a; border-radius:6px}
+.wallet-body::-webkit-scrollbar-thumb:hover{background:#2f7d55}
+
+/* ---------- 正文排版 ---------- */
+.wallet-layer .wl-sub{color:var(--wl-muted); font-size:var(--wl-fs-body); margin:0 0 7px; line-height:1.55; user-select:text}
+.wallet-layer .wl-sub b{color:var(--wl-pb-2); font-weight:700}
+
+.wallet-layer .wl-card{
+  position:relative; border-radius:11px; overflow:hidden; padding:10px; margin-bottom:8px;
+  background:linear-gradient(180deg,#07120b 0%,#050c07 100%);
+  border:1px solid var(--wl-line-2);
+  box-shadow:inset 0 0 26px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.75),0 0 18px rgba(var(--wl-glow),.06);
+}
+.wallet-layer .wl-card-head{
+  display:flex; align-items:center; gap:7px; position:relative;
+  margin:-10px -10px 8px; padding:6px 10px 6px 13px;
+  background:linear-gradient(180deg,#0b1a10 0%,#07120b 100%);
+  border-bottom:1px solid var(--wl-line-2);
+}
+.wallet-layer .wl-card-head::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--wl-pb); box-shadow:0 0 10px rgba(var(--wl-glow),.7)}
+.wallet-layer .wl-card-head .h-ico{color:var(--wl-pb); display:inline-flex; filter:drop-shadow(0 0 4px rgba(var(--wl-glow),.5))}
+.wallet-layer .wl-card-head h3{margin:0; font-family:var(--wl-mono); font-size:var(--wl-fs-title); font-weight:800; letter-spacing:.2em; color:var(--wl-pb-2); text-shadow:0 0 8px rgba(var(--wl-glow),.45)}
+.wallet-layer .wl-card-head .h-right{margin-left:auto; font-size:var(--wl-fs-label); color:var(--wl-muted); font-family:var(--wl-mono); letter-spacing:.08em}
+
+.wallet-layer .wl-textarea{
+  display:block; width:100%; min-height:118px; background:var(--wl-well); color:var(--wl-text);
+  border:1px solid var(--wl-line-2); border-radius:7px; padding:7px 9px; margin:0;
+  font-family:var(--wl-mono); font-size:11.5px; line-height:1.5; resize:vertical; outline:none;
+  transition:border-color .15s,box-shadow .15s; color-scheme:dark;
+  user-select:text; -webkit-user-select:text;
+}
+.wallet-layer .wl-textarea.wl-textarea-sm{min-height:74px}
+.wallet-layer .wl-textarea::placeholder{color:var(--wl-muted-2)}
+.wallet-layer .wl-textarea:focus{border-color:var(--wl-pb); box-shadow:0 0 0 2px rgba(var(--wl-glow),.18),0 0 12px rgba(var(--wl-glow),.28)}
+.wallet-layer .wl-btn-row{display:flex; gap:7px; margin-top:7px; flex-wrap:wrap}
+
+/* ---------- 方案 A 选项按钮 ────────── */
+.wallet-layer .wl-btn{
+  --lc:var(--wl-data);
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  padding:5px 13px 5px 15px; margin:0; border-radius:6px; cursor:pointer; white-space:nowrap;
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116);
+  color:color-mix(in srgb,var(--lc) 76%,#c9ffdc);
+  background:color-mix(in srgb,var(--lc) 7%,transparent);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent);
+  font-family:var(--wl-mono); font-size:12px; font-weight:600; letter-spacing:.08em;
+  text-shadow:none; transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+.wallet-layer .wl-btn:hover{
+  border-color:var(--lc); color:#f2fff7;
+  background:color-mix(in srgb,var(--lc) 15%,#06100a);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 45%,transparent);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+.wallet-layer .wl-btn:active{filter:brightness(.92)}
+.wallet-layer .wl-btn:focus-visible{outline:2px solid var(--lc); outline-offset:2px}
+.wallet-layer #btnClear{--lc:var(--wl-hot)}
+.wallet-layer .wl-btn.primary{
+  --lc:var(--wl-good);
+  color:#f2fff7; font-weight:800;
+  background:color-mix(in srgb,var(--lc) 20%,#06100a);
+  border-color:color-mix(in srgb,var(--lc) 68%,#0e2116);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 55%,transparent);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 14px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+.wallet-layer .wl-btn.primary:hover{
+  color:#f2fff7;
+  background:color-mix(in srgb,var(--lc) 24%,#06100a);
+  border-color:var(--lc);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 16px color-mix(in srgb,var(--lc) 18%,transparent);
+}
+
+.wallet-layer .wl-hint{
+  position:static; top:auto; right:auto; bottom:auto; left:auto; z-index:auto;
+  display:block; margin:6px 0 0; padding:0; border:0; background:none; pointer-events:auto;
+  color:var(--wl-muted); font-size:11.5px; line-height:1.5; letter-spacing:.02em; text-transform:none; user-select:text;
+}
+.wallet-layer .wl-hint b{color:var(--wl-pb-2)}
+
+/* ---------- 工具栏 / 下拉 / 开关 ---------- */
+.wallet-layer .wl-toolbar{
+  display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; padding:6px 8px;
+  border:1px solid var(--wl-line-2); border-radius:9px;
+  background:linear-gradient(180deg,#0b1a10 0%,#07120b 100%);
+  box-shadow:inset 0 0 20px rgba(0,0,0,.45);
+}
+.wallet-layer .wl-toolbar > label{color:var(--wl-muted); font-size:11.5px; letter-spacing:.05em}
+.wallet-layer .wl-select,
+.wallet-layer select{
+  --lc:var(--wl-data);
+  display:inline-block; width:auto; max-width:100%; min-width:0;
+  background:color-mix(in srgb,var(--lc) 7%,#030704); color:color-mix(in srgb,var(--lc) 76%,#c9ffdc);
+  border:1px solid color-mix(in srgb,var(--lc) 28%,#0e2116); border-radius:6px;
+  padding:4px 8px 4px 11px; font-family:var(--wl-mono); font-size:11.5px; outline:none; color-scheme:dark; cursor:pointer;
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent);
+  transition:border-color .15s,box-shadow .15s,background .15s;
+}
+.wallet-layer .wl-select:hover,
+.wallet-layer select:hover{border-color:color-mix(in srgb,var(--lc) 55%,#0e2116); background:color-mix(in srgb,var(--lc) 12%,#06100a)}
+.wallet-layer .wl-select:focus,
+.wallet-layer select:focus{border-color:var(--lc); box-shadow:inset 3px 0 0 var(--lc),0 0 0 2px color-mix(in srgb,var(--lc) 16%,transparent),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent)}
+.wallet-layer option{background:#06100a; color:#c9ffdc}
+
+.wallet-layer .wl-toggle{
+  --lc:var(--wl-thera);
+  display:inline-flex; align-items:center; gap:7px; padding:4px 9px 4px 11px; border-radius:6px;
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116);
+  background:color-mix(in srgb,var(--lc) 7%,transparent);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent);
+  color:color-mix(in srgb,var(--lc) 76%,#c9ffdc);
+  font-size:11.5px; cursor:pointer; user-select:none; -webkit-user-select:none; text-shadow:none;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+.wallet-layer .wl-toolbar > label.wl-toggle{--lc:var(--wl-thera); color:color-mix(in srgb,var(--lc) 76%,#c9ffdc)}
+.wallet-layer .wl-toggle:has(.wl-switch){--lc:var(--wl-amber)}
+.wallet-layer .wl-toggle:hover{
+  color:#f2fff7; background:color-mix(in srgb,var(--lc) 15%,#06100a); border-color:var(--lc);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+.wallet-layer .wl-toggle:has(input:checked){
+  color:#f2fff7; font-weight:700;
+  background:color-mix(in srgb,var(--lc) 20%,#06100a);
+  border-color:color-mix(in srgb,var(--lc) 68%,#0e2116);
+  text-shadow:0 0 8px color-mix(in srgb,var(--lc) 55%,transparent);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 14px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+.wallet-layer .wl-toggle input:not(.wl-switch){accent-color:var(--lc); width:15px; height:15px; margin:0; cursor:pointer}
+
+/* 工业拨动开关 */
+.wallet-layer .wl-switch{
+  appearance:none; -webkit-appearance:none; position:relative; width:52px; height:24px; margin:0; flex:none;
+  border-radius:6px; cursor:pointer; transition:.15s;
+  background:color-mix(in srgb,var(--lc) 7%,#030704);
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116);
+  box-shadow:inset 2px 0 0 color-mix(in srgb,var(--lc) 40%,transparent);
+}
+.wallet-layer .wl-switch::after{
+  content:""; position:absolute; top:2px; left:2px; width:19px; height:18px; border-radius:4px;
+  background:color-mix(in srgb,var(--lc) 35%,#2c6045);
+  border:1px solid color-mix(in srgb,var(--lc) 25%,#000);
+  box-shadow:inset 0 1px 0 rgba(235,255,244,.25); transition:.15s;
+}
+.wallet-layer .wl-switch:checked{
+  background:color-mix(in srgb,var(--lc) 20%,#06100a);
+  border-color:color-mix(in srgb,var(--lc) 68%,#0e2116);
+  box-shadow:inset 2px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent);
+}
+.wallet-layer .wl-switch:checked::after{
+  left:29px; background:var(--lc);
+  border-color:color-mix(in srgb,var(--lc) 70%,#fff);
+  box-shadow:0 0 10px color-mix(in srgb,var(--lc) 55%,transparent);
+}
+.wallet-layer .wl-switch:focus-visible{outline:2px solid var(--lc); outline-offset:2px}
+
+/* ---------- 统计卡 ---------- */
+.wallet-layer .wl-cards{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-bottom:8px}
+.wallet-layer .wl-cards .wl-stat:nth-child(3){grid-column:1/-1}
+.wallet-layer .wl-stat{
+  position:relative; overflow:hidden; min-width:0; padding:7px 10px; border-radius:10px;
+  background:radial-gradient(120% 90% at 50% 0%,rgba(var(--wl-glow),.1),transparent 62%),var(--wl-well);
+  border:1px solid var(--wl-line-2);
+  box-shadow:inset 0 0 24px rgba(0,0,0,.5),0 0 14px rgba(var(--wl-glow),.05);
+}
+.wallet-layer .wl-stat .label{font-family:var(--wl-mono); font-size:var(--wl-fs-label); letter-spacing:.16em; color:var(--wl-muted); margin-bottom:1px}
+.wallet-layer .wl-stat .value{font-family:var(--wl-mono); font-size:var(--wl-fs-num); line-height:1.25; font-weight:800; letter-spacing:0; font-variant-numeric:tabular-nums; color:var(--wl-pb-2); text-shadow:0 0 10px rgba(var(--wl-glow),.4); overflow-wrap:anywhere; word-break:break-word}
+.wallet-layer .wl-stat .value.income,
+.wallet-layer .wl-stat .value.net-pos{color:#4dff9d; text-shadow:0 0 14px rgba(var(--wl-glow),.55)}
+.wallet-layer .wl-stat .value.expense,
+.wallet-layer .wl-stat .value.net-neg{color:#ff6a4d; text-shadow:0 0 14px rgba(255,74,42,.5)}
+
+/* ---------- 表格 ---------- */
+.wallet-layer .wl-table-scroll{overflow-x:auto; max-width:100%; user-select:text}
+.wallet-layer .wl-table{width:100%; border-collapse:collapse; font-size:11.5px}
+.wallet-layer .wl-table.wl-table-mid{min-width:440px}
+.wallet-layer .wl-table.wl-table-wide{min-width:620px}
+.wallet-layer .wl-table th,
+.wallet-layer .wl-table td{text-align:right; padding:4px 6px; border-bottom:1px solid var(--wl-line); user-select:text}
+.wallet-layer .wl-table th:first-child,
+.wallet-layer .wl-table td:first-child{text-align:left}
+.wallet-layer .wl-table th{color:var(--wl-pb); font-family:var(--wl-mono); font-weight:700; font-size:10px; letter-spacing:.06em; white-space:nowrap; background:rgba(var(--wl-glow),.1); border-bottom:1px solid var(--wl-line-2)}
+.wallet-layer .wl-table tbody tr:nth-child(even){background:rgba(var(--wl-glow),.025)}
+.wallet-layer .wl-table tbody tr:hover{background:rgba(var(--wl-glow),.075)}
+.wallet-layer .wl-table tbody tr:last-child td{border-bottom:0}
+.wallet-layer .pos{color:#4dff9d}
+.wallet-layer .neg{color:var(--wl-red-bright)}
+.wallet-layer .num{font-variant-numeric:tabular-nums}
+.wallet-layer .empty{color:var(--wl-muted); text-align:center; padding:10px}
+
+/* ---------- 小节标题（卡片内部） ---------- */
+.wallet-layer .wl-section-title,
+.wallet-layer .wl-card > .section-title{
+  display:flex; align-items:center; gap:7px; position:relative;
+  margin:-10px -10px 8px; padding:6px 10px 6px 13px;
+  font-family:var(--wl-mono); font-size:var(--wl-fs-title); font-weight:800; letter-spacing:.15em;
+  color:var(--wl-pb-2); text-shadow:0 0 8px rgba(var(--wl-glow),.45);
+  background:linear-gradient(180deg,#0b1a10 0%,#07120b 100%); border-bottom:1px solid var(--wl-line-2);
+}
+.wallet-layer .wl-section-title::before,
+.wallet-layer .wl-card > .section-title::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--wl-pb); box-shadow:0 0 10px rgba(var(--wl-glow),.7)}
+.wallet-layer .wl-section-title .tag,
+.wallet-layer .wl-card > .section-title .tag{
+  display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; border-radius:4px;
+  border:1px solid var(--wl-line-3); color:var(--wl-pb); background:rgba(var(--wl-glow),.08);
+  font-size:12px; letter-spacing:0; line-height:1; text-shadow:none;
+}
+.wallet-layer .wl-card > .section-title[style*="margin-top"]{margin:4px 0 6px; padding:0; background:none; border-bottom:0}
+.wallet-layer .wl-card > .section-title[style*="margin-top"]::before{display:none}
+
+.wallet-layer .wl-grid-2{display:grid; grid-template-columns:1fr; gap:8px; margin-bottom:8px}
+.wallet-layer .wl-grid-2 .wl-card{margin-bottom:0}
+
+/* ---------- 折叠明细 ---------- */
+.wallet-layer .wl-details{margin-top:2px}
+.wallet-layer .wl-details summary,
+.wallet-layer .wl-card summary{
+  --lc:var(--wl-make);
+  display:inline-flex; align-items:center; gap:8px; padding:5px 12px 5px 13px;
+  border:1px solid color-mix(in srgb,var(--lc) 26%,#0e2116); border-radius:6px;
+  background:color-mix(in srgb,var(--lc) 7%,transparent);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 58%,transparent);
+  color:color-mix(in srgb,var(--lc) 76%,#c9ffdc);
+  font-family:var(--wl-mono); font-size:12.5px; font-weight:600; letter-spacing:.04em;
+  list-style:none; text-shadow:none; cursor:pointer; user-select:none; -webkit-user-select:none;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+.wallet-layer summary::-webkit-details-marker{display:none}
+.wallet-layer summary::marker{content:""}
+.wallet-layer summary::before{content:"▸"; color:var(--lc); font-size:11px; line-height:1; text-shadow:0 0 6px color-mix(in srgb,var(--lc) 60%,transparent)}
+.wallet-layer details[open]>summary::before{content:"▾"}
+.wallet-layer summary:hover{color:#f2fff7; background:color-mix(in srgb,var(--lc) 15%,#06100a); border-color:var(--lc); box-shadow:inset 3px 0 0 var(--lc),0 0 12px color-mix(in srgb,var(--lc) 14%,transparent)}
+.wallet-layer details[open]>summary{color:#f2fff7; font-weight:700; background:color-mix(in srgb,var(--lc) 20%,#06100a); border-color:color-mix(in srgb,var(--lc) 68%,#0e2116); text-shadow:0 0 8px color-mix(in srgb,var(--lc) 55%,transparent); box-shadow:inset 3px 0 0 var(--lc),0 0 14px color-mix(in srgb,var(--lc) 14%,transparent)}
+.wallet-layer .wl-details > .wl-table-scroll{margin-top:7px}
+
+.wallet-layer #appraisalResult .section-title{margin:4px 0 4px; padding:0; background:none; border-bottom:0; font-family:var(--wl-mono); font-size:var(--wl-fs-title); font-weight:800; letter-spacing:.06em; color:var(--wl-pb)}
+.wallet-layer #appraisalResult .section-title::before{display:none}
+.wallet-layer #appraisalResult .section-title .tag{display:inline-flex; align-items:center; min-height:20px; padding:0 6px; border-radius:4px; border:1px solid var(--wl-line-3); color:var(--wl-pb-2); background:rgba(var(--wl-glow),.08); font-size:12px; letter-spacing:0}
+
+.wallet-layer .wl-pb-bar{
+  display:flex; align-items:center; justify-content:space-between; gap:6px 16px; flex-wrap:wrap; margin:14px 0 0; padding:5px 2px;
+  border-top:1px solid var(--wl-line); border-bottom:1px solid var(--wl-line);
+  font-family:var(--wl-mono); font-size:var(--wl-fs-micro); letter-spacing:.22em; color:var(--wl-muted); text-shadow:0 0 6px rgba(var(--wl-glow),.3);
+}
+.wallet-layer .wl-foot{
+  flex:0 0 auto; margin:0; padding:6px 14px 7px;
+  border-top:1px solid var(--wl-line-2);
+  background:#050c07;
+  color:var(--wl-muted-2); font-size:var(--wl-fs-label); line-height:1.4;
+  text-align:center; user-select:text;
+  box-shadow:0 -6px 14px rgba(0,0,0,.35);
+}
+
+/* ---------- 收益历史 / 7 日收益进度条 ---------- */
+.wallet-layer .wl-hist-list{display:flex; flex-direction:column; gap:4px}
+.wallet-layer .wl-hist-row{display:grid; grid-template-columns:82px minmax(50px,1fr) 108px; align-items:center; gap:6px; min-height:19px}
+.wallet-layer .wl-hist-date{font-family:var(--wl-mono); font-size:10.5px; color:var(--wl-muted); letter-spacing:0; white-space:nowrap; user-select:text}
+.wallet-layer .wl-hist-row.is-today .wl-hist-date{color:var(--wl-pb-2); font-weight:700}
+.wallet-layer .wl-hist-row.is-empty .wl-hist-date{color:var(--wl-muted-2)}
+.wallet-layer .wl-hist-track{
+  display:block; height:10px; border:1px solid var(--wl-line); border-radius:4px;
+  background:var(--wl-well); overflow:hidden; position:relative;
+  box-shadow:inset 0 0 8px rgba(0,0,0,.55);
+}
+.wallet-layer .wl-hist-fill{display:block; height:100%; border-radius:2px; min-width:0; transition:width .2s}
+.wallet-layer .wl-hist-fill.pos{background:linear-gradient(90deg,color-mix(in srgb,var(--wl-good) 58%,#03150a),var(--wl-pb)); box-shadow:0 0 9px rgba(var(--wl-glow),.25)}
+.wallet-layer .wl-hist-fill.neg{background:linear-gradient(90deg,color-mix(in srgb,var(--wl-hot) 58%,#150a03),#ff8a6d); box-shadow:0 0 9px rgba(255,74,42,.2)}
+.wallet-layer .wl-hist-val{text-align:right; font-family:var(--wl-mono); font-size:10.5px; font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--wl-text-2); user-select:text}
+.wallet-layer .wl-hist-row.is-pos .wl-hist-val{color:#4dff9d}
+.wallet-layer .wl-hist-row.is-neg .wl-hist-val{color:var(--wl-red-bright)}
+.wallet-layer .wl-hist-row.is-empty .wl-hist-val{color:var(--wl-muted-2)}
+.wallet-layer .wl-hist-empty{color:var(--wl-muted-2); font-size:11px; padding:5px 0; text-align:center}
+.wallet-layer #historyDetails{margin-top:6px}
+
+/* ---------- 右下角手动拖拽调整宽高 ---------- */
+.wallet-layer .wallet-resize{
+  position:absolute; right:0; bottom:0; width:20px; height:20px; z-index:6;
+  cursor:nwse-resize; touch-action:none; user-select:none; -webkit-user-select:none;
+  border-bottom-right-radius:13px; color:rgba(255,214,102,.62);
+}
+.wallet-layer .wallet-resize::after{
+  content:""; position:absolute; right:3px; bottom:3px; width:13px; height:13px;
+  background:linear-gradient(135deg,transparent 0 40%,currentColor 40% 52%,transparent 52% 62%,currentColor 62% 74%,transparent 74% 84%,currentColor 84% 96%,transparent 96%);
+  opacity:.68; transition:opacity .15s,filter .15s;
+}
+.wallet-layer .wallet-resize:hover,
+.wallet-layer .wallet-resize.is-dragging{color:#ffd666}
+.wallet-layer .wallet-resize:hover::after,
+.wallet-layer .wallet-resize.is-dragging::after{
+  opacity:1; filter:drop-shadow(0 0 4px rgba(255,214,102,.65));
+}
+.wallet-layer .wallet-resize.is-dragging{cursor:nwse-resize}
+
+/* 窗口拉宽后自动多列，减少纵向滚动长度 */
+.wallet-win.wl-wide .wl-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wallet-win.wl-wide .wl-cards .wl-stat:nth-child(3){grid-column:auto}
+.wallet-win.wl-xwide .wl-grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+@media (max-width:719px){
+  .wallet-layer .wl-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wallet-layer .wl-grid-2{grid-template-columns:1fr}
+  .wallet-layer .wallet-model{display:none}
+  .wallet-layer .wallet-kicker{display:none}
+}
+@media (max-width:560px){
+  .wallet-fab{width:48px; height:48px; right:12px; bottom:12px; border-radius:12px}
+  .wallet-fab svg{width:24px; height:24px}
+  .wallet-body{padding:10px 10px 12px}
+  .wallet-layer .wallet-title{font-size:13px; letter-spacing:.06em}
+  .wallet-layer .wl-table th,
+  .wallet-layer .wl-table td{padding:5px 5px}
+}
+
+/* 垃圾估价开关放进卡片标题栏 */
+.wallet-layer .wl-card-head .wl-head-switch{
+  --lc:var(--wl-amber);
+  display:inline-flex; align-items:center; gap:6px; min-height:28px; margin-left:2px;
+  cursor:pointer; user-select:none; -webkit-user-select:none; text-shadow:none;
+}
+.wallet-layer .wl-head-switch-t{
+  font-family:var(--wl-mono); font-size:12px; letter-spacing:.02em;
+  color:color-mix(in srgb,var(--wl-amber) 72%,#c9ffdc); white-space:nowrap;
+}
+.wallet-layer .wl-head-switch:hover .wl-head-switch-t{color:#f2fff7}
+
+
+/* 收益历史：清除全部历史按钮与页内确认条 */
+.wallet-layer .wl-hist-clear{
+  --lc:var(--wl-alarm);
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  padding:3px 9px 3px 10px; margin:0; border-radius:5px; cursor:pointer; white-space:nowrap;
+  border:1px solid color-mix(in srgb,var(--lc) 34%,#0e2116);
+  color:color-mix(in srgb,var(--lc) 82%,#ffd9cf);
+  background:color-mix(in srgb,var(--lc) 9%,transparent);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 60%,transparent);
+  font-family:var(--wl-mono); font-size:var(--wl-fs-label); font-weight:700; letter-spacing:.04em; line-height:1.35;
+  text-shadow:none; transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+.wallet-layer .wl-hist-clear:hover:not(:disabled){
+  border-color:var(--lc); color:#fff1ec;
+  background:color-mix(in srgb,var(--lc) 18%,#06100a);
+  box-shadow:inset 3px 0 0 var(--lc),0 0 10px color-mix(in srgb,var(--lc) 18%,transparent);
+}
+.wallet-layer .wl-hist-clear:active:not(:disabled){filter:brightness(.92)}
+.wallet-layer .wl-hist-clear:focus-visible{outline:2px solid var(--lc); outline-offset:2px}
+.wallet-layer .wl-hist-clear:disabled{
+  opacity:.38; cursor:default; filter:grayscale(.55); box-shadow:none;
+}
+.wallet-layer .wl-hist-confirm{
+  display:flex; align-items:center; justify-content:space-between; gap:7px 10px; flex-wrap:wrap;
+  margin:0 0 8px; padding:7px 9px; border-radius:7px;
+  border:1px solid color-mix(in srgb,var(--wl-alarm) 42%,#0e2116);
+  background:color-mix(in srgb,var(--wl-alarm) 8%,#050c07);
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--wl-alarm) 65%,transparent);
+  color:#ffd9cf; font-size:11.5px; line-height:1.45;
+}
+.wallet-layer .wl-hist-confirm.hide{display:none}
+.wallet-layer .wl-hist-confirm-t{flex:1 1 auto; min-width:0; user-select:text}
+.wallet-layer .wl-hist-confirm-acts{display:inline-flex; align-items:center; gap:6px; margin-left:auto}
+.wallet-layer .wl-hist-confirm .wl-btn{padding:3px 9px 3px 11px; font-size:11px; letter-spacing:.04em}
+.wallet-layer .wl-btn.danger{--lc:var(--wl-alarm)}
+
+/* 收益历史整卡折叠（默认折叠） */
+.wallet-layer .wl-hist-head{cursor:pointer; user-select:none; -webkit-user-select:none}
+.wallet-layer .wl-hist-head:focus-visible{outline:2px solid var(--wl-pb-2); outline-offset:-2px}
+.wallet-layer .wl-hist-head .wl-hist-chev{
+  flex:none; width:12px; text-align:center; font-size:11px; line-height:1;
+  color:var(--wl-muted); transition:transform .15s,color .15s;
+}
+.wallet-layer .wl-hist-head[aria-expanded="true"] .wl-hist-chev{transform:rotate(90deg); color:var(--wl-pb-2)}
+.wallet-layer .wl-hist-head:hover .wl-hist-chev{color:var(--wl-pb-2)}
+.wallet-layer .wl-hist-body[hidden]{display:none}
+.wallet-layer .wl-card.is-collapsed > .wl-card-head{margin-bottom:-10px}
+
+/* 右下角入口：与塌洞助手横向并排的小图标（两个页面统一） */
+.wallet-layer .wallet-fab{right:12px; bottom:10px; z-index:3; width:42px; height:42px; border-radius:11px}
+.wallet-layer .wallet-fab svg{width:22px; height:22px}
+@media (max-width:640px){
+  .wallet-layer .wallet-fab{right:10px; bottom:10px; width:40px; height:40px}
+  .wallet-layer .wallet-fab svg{width:21px; height:21px}
+}

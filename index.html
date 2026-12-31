@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="zh-CN" data-start>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noai, noimageai">
+<meta name="theme-color" content="#050805">
+<title>EVE网页预警 · 跳跃规划</title>
+<meta name="description" content="EVE Online 中文离线地图：星系安全等级、主权与联盟群、实时击杀、虫洞表与虫洞链、跳跃与路线规划。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='6' fill='%2305100a' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%232bff8a'/%3E%3C/svg%3E">
+<script>window.WC_HASH = {"app/activity.css":"b0db0c8e5e","app/activity.js":"679df4d463","app/alert-delivery.js":"49e243c18a","app/chain.js":"e163ef2eef","app/chat-alert.css":"0eb8018a93","app/chat-alert.js":"7cd57cd78c","app/coal.js":"bf012559a9","app/compact.js":"8d5649b6cb","app/fatigue.js":"ab8b9b7f97","app/gate-risk.js":"90aac6e113","app/i18n-zh.js":"2cfc5d9c08","app/intel-alerts.js":"aa41b8cd0f","app/killfeed.js":"90ce11d718","app/live-intel.js":"604ab28033","app/live.js":"cd594844bf","app/livewar.js":"3eb88409aa","app/map-layers.js":"08d1fbf34f","app/map-settings.js":"e1d8b453ef","app/map.css":"6c74f8d239","app/map.js":"5de9384601","app/net.js":"37a9b78567","app/nexum.js":"4b4aaf04cd","app/page-text.js":"4c52f5df61","app/pilot-watch.js":"662d83d6bb","app/pipboy.css":"0e465325c4","app/pipboy.js":"2dbb915b39","app/refresh-schedule.js":"2027639636","app/risk-trend.js":"d6d59eaabd","app/route-layers.js":"1e14a88d3e","app/route-view.js":"6a3cd42299","app/route.js":"d69635b3a5","app/theme.js":"7922cbf807","app/util.js":"955e6ea321","app/viewport.js":"bd12e7a1cf","app/wallet.css":"877984f7ce","app/wallet.js":"8b2bd871f6","app/whref.js":"bac350108c","data/activity-year.json":"b14e13679b","data/activity.json":"40eea5396f","data/gates.js":"08937eb30f","data/map.js":"abcc42cc4b","data/map_live.js":"bfe90fffb8","data/ships.js":"96d976765f","data/sysinfo.js":"b038a47d89","data/wh.js":"8c83c8a5fc","data/whsites.js":"a7c471291a","app/wormhole.css":"e80cb9a909","app/wormhole.js":"f6246e64c4","wh-calc.html":"5c7a76556c","app/local-alert.css":"e858255476","app/local-alert.js":"a497f21fa7","app/mode-switch.css":"c5d2904db5","app/mode-switch.js":"f03a286533"};</script>
+<link rel="stylesheet" href="app/map.css?v=6c74f8d239">
+<link rel="stylesheet" href="app/pipboy.css?v=0e465325c4">
+<link rel="stylesheet" href="app/chat-alert.css?v=0eb8018a93">
+<link rel="stylesheet" href="app/wallet.css?v=877984f7ce">
+<link rel="stylesheet" href="app/wormhole.css?v=e80cb9a909">
+<link rel="stylesheet" href="app/local-alert.css?v=e858255476">
+<link rel="stylesheet" href="app/mode-switch.css?v=c5d2904db5">
+<script src="app/theme.js?v=7922cbf807"></script>
+<script src="app/pipboy.js?v=2dbb915b39"></script>
+</head>
+<body>
+<!-- body -->
+<div class="app act-on" id="app"><!-- act-on: keeps the place of #actLine free from the first paint; map.js takes it away when the line is off -->
+  <h1 class="sr">EVE Online 中文离线地图：星系、路线、虫洞与实时击杀</h1>
+  <header class="bar">
+    <button type="button" id="mapMenu" aria-expanded="true" aria-controls="views mapTools mapSettings"><span aria-hidden="true">☰</span> <span data-t="phone.menu">Menu</span></button>
+    <div class="brand">
+      <svg class="pb-emblem" width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <g stroke="currentColor" stroke-width="1.15" stroke-linecap="round" opacity=".55">
+          <line x1="5" y1="24" x2="12" y2="9"/>
+          <line x1="12" y1="9" x2="19" y2="17"/>
+          <line x1="19" y1="17" x2="28" y2="7"/>
+          <line x1="19" y1="17" x2="31" y2="24"/>
+          <line x1="31" y1="24" x2="18" y2="29"/>
+          <line x1="18" y1="29" x2="19" y2="17"/>
+        </g>
+        <g fill="currentColor">
+          <circle class="em-dot" cx="5" cy="24" r="2.1" opacity=".55"/>
+          <circle class="em-dot" cx="12" cy="9" r="2.3" opacity=".8"/>
+          <circle class="em-dot" cx="19" cy="17" r="2.6" opacity="1"/>
+          <circle class="em-dot" cx="28" cy="7" r="2" opacity=".6"/>
+          <circle class="em-dot" cx="31" cy="24" r="2.2" opacity=".7"/>
+          <circle class="em-dot" cx="18" cy="29" r="2.1" opacity=".5"/>
+        </g>
+      </svg>
+      <script>
+      (function () {
+        var dots = document.querySelectorAll('.pb-emblem .em-dot');
+        for (var i = 0; i < dots.length; i++) {
+          dots[i].style.opacity = (0.35 + Math.random() * 0.65).toFixed(2);
+        }
+      })();
+      </script>
+      <span class="brand-text">
+        <span class="brand-kicker">VAULT-TEC · ROBCO TERMLINK</span>
+        <span class="brand-name" data-t="brand">EVE网页预警 · 跳跃规划</span>
+      </span>
+      <span class="brand-sub" id="brandSub"></span>
+    </div>
+    <div class="views" id="views" role="tablist" hidden></div>
+    <div class="map-sw" id="mapSw" role="group" data-ta="sw.label" hidden>
+      <button type="button" class="mode-tab" data-mode-tab="star" role="tab" aria-selected="true" title="星系预警（星图 + 频道监听）">星系预警</button>
+      <button type="button" class="mode-tab" data-mode-tab="local" role="tab" aria-selected="false" title="本地窗口识别预警（OCR）">本地预警</button>
+      <span class="map-sw-sep" aria-hidden="true"></span>
+      <button type="button" data-sub="chain" aria-pressed="false" data-t="view.chain">Chain</button>
+      <button type="button" data-sub="wh" aria-pressed="false" data-t="sw.wh">Wormhole tables</button>
+      <button type="button" data-sub="map" hidden aria-hidden="true" tabindex="-1" style="display:none"></button>
+    </div>
+    <div class="search">
+      <label class="sr" for="q" data-t="searchPh">Find a solar system</label>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" data-tp="searchPh" placeholder="Find a solar system">
+      <kbd class="key-hint" aria-hidden="true">/</kbd>
+      <ul class="suggest" id="suggest" role="listbox" hidden></ul>
+    </div>
+    <div class="controls" id="mapTools">
+      <div class="modes" role="radiogroup" aria-label="Map colours">
+        <button type="button" class="mode" data-mode="sec" role="radio" data-t="mode.sec">Security</button>
+        <button type="button" class="mode" data-mode="sov" role="radio" data-t="mode.sov">Sovereignty</button>
+        <button type="button" class="mode" data-mode="coal" role="radio" data-t="mode.coal">Coalitions</button>
+        <button type="button" class="mode" data-mode="k90" role="radio" data-t="mode.k90">90d kills</button>
+        <button type="button" class="mode" data-mode="k7" role="radio" data-t="mode.k7">7d kills</button>
+        <button type="button" class="mode" data-mode="k1" role="radio" data-t="mode.k1">1d kills</button>
+        <button type="button" class="mode" data-mode="h" role="radio" data-t="mode.h">Last hour</button>
+      </div>
+      <select id="hourSel" class="hour-sel" aria-label="Last hour" hidden>
+        <option value="ship" data-t="hour.ship">Ship kills</option>
+        <option value="npc" data-t="hour.npc">NPC kills (ratting)</option>
+        <option value="jump" data-t="hour.jump">Jumps (traffic)</option>
+      </select>
+      <div class="layers" role="group" aria-label="Overlays">
+        <button type="button" class="layer" data-layer="gatecamp" aria-pressed="true"><span class="dot gatecamp"></span><span data-t="layer.gatecamp">Gate camps</span><span class="layer-n" id="gcCount" hidden></span></button>
+        <button type="button" class="layer" data-layer="kills" aria-pressed="true"><span class="dot kills"></span><span data-t="layer.kills">Live kills</span><span class="layer-n" id="warCount" hidden></span></button>
+        <button type="button" class="layer" data-layer="beacon" aria-pressed="false"><span class="dot beacon"></span><span data-t="layer.beacon">旗舰信标</span></button>
+        <button type="button" class="layer" data-layer="thera" aria-pressed="true"><span class="dot thera"></span><span data-t="layer.thera">Thera</span></button>
+        <button type="button" class="layer" data-layer="turnur" aria-pressed="true"><span class="dot turnur"></span><span data-t="layer.turnur">Turnur</span></button>
+<button type="button" class="layer" data-layer="inc" aria-pressed="false"><span class="dot inc"></span><span data-t="layer.inc">萨沙入侵</span></button>
+        <button type="button" class="layer" data-layer="chain" id="chainLayer" aria-pressed="true" hidden><span class="dot chain"></span><span data-t="layer.chain">Chain</span></button>
+        <button type="button" class="layer" data-layer="poch" aria-pressed="false"><span class="dot poch"></span><span data-t="layer.poch">Pochven exits</span></button>
+      </div>
+    </div>
+    <div class="top-meta" aria-hidden="true"><span class="tm-sq"></span>LOCAL MAP WATCH</div>
+    <div class="bar-end" id="mapSettings">
+      <div class="fresh-box"><button type="button" class="fresh" id="fresh" aria-haspopup="dialog" hidden></button>
+        <div class="fresh-pop" id="freshPop" role="dialog" hidden></div></div>
+      <div class="refresh" id="refreshBox" hidden>
+        <button type="button" id="refresh" data-ta="refresh"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.4 8.6A5.5 5.5 0 1 1 11.9 4"/><path d="M12.4 1.6v2.9H9.5"/></svg></button>
+        <span class="refresh-status" id="refreshStatus"></span>
+      </div>
+      <select id="lang" hidden aria-hidden="true">
+        <option value="ko">한국어</option>
+        <option value="en">English</option>
+        <option value="ru">Русский</option>
+        <option value="ja">日本語</option>
+        <option value="de">Deutsch</option>
+        <option value="es">Español</option>
+        <option value="fr">Français</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="act-line ax" id="actLine" hidden></div>
+
+  <main class="stage" id="stage">
+    <canvas id="map" aria-label="New Eden"></canvas>
+    <label class="ca-pause-toggle star-power-dock" id="caPauseWrap" title="开启或暂停频道预警">
+      <span class="star-power-name">频道预警</span>
+      <input type="checkbox" class="ca-pause-switch" id="caPauseToggle" role="switch" aria-label="开启或暂停频道预警" checked>
+      <span class="star-power-state" id="caPauseState">开启</span>
+    </label>
+    <button type="button" id="lpOpen" class="lpan-open" data-tt="lp.hide" aria-label="隐藏地图面板" title="隐藏地图面板"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4 6 8l4 4"/></svg><span data-t="lp.btn">Filters</span></button>
+    <div class="zoom">
+      <button type="button" id="zin" data-ta="zin" aria-label="Zoom in">+</button>
+      <button type="button" id="zout" data-ta="zout" aria-label="Zoom out">−</button>
+      <button type="button" id="zfit" data-t="zfit">All</button>
+      <button type="button" id="zjita" data-t="zmarket" data-ta="zmarket" data-tt="zmarketTip" aria-label="高安市场" title="跳转到四大高安市场中心：吉他、艾玛、多迪谢、伦斯" aria-haspopup="menu" aria-expanded="false">高安市场</button>
+      <button type="button" id="zme" class="zme" aria-pressed="false" aria-label="Move the map with my location" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="4.2"/><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none"/><path d="M8 1v2.2M8 12.8V15M1 8h2.2M12.8 8H15"/></svg><span class="zme-l" data-t="zme.lbl">Me</span></button>
+      <button type="button" id="zclear" class="zc" data-t="zclear" hidden>Clear route</button>
+      </div>
+    <button type="button" class="tools-open" id="toolsOpen" hidden><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2.5h12v11H2zM10 2.5v11M7 6 5 8l2 2"/></svg><span data-t="tools.open">Tools</span></button>
+    <section class="live-pop" id="livePop" role="dialog" hidden></section>
+    <div class="ctx" id="ctx" role="menu" hidden>
+      <div id="ctxSys">
+      <div class="ctx-title" id="ctxTitle"></div>
+      <button type="button" role="menuitem" id="ctxChatAlert" data-ctx="chatalert">设为预警星系</button>
+      <button type="button" role="menuitem" data-ctx="start"><span data-t="ctx.start">Set as start</span></button>
+      <button type="button" role="menuitem" data-ctx="goal"><span data-t="ctx.goal">Set as destination</span></button>
+      <button type="button" role="menuitem" data-ctx="stop" id="ctxStop"><span id="ctxStopT">Add as stop</span></button>
+      <button type="button" role="menuitem" data-ctx="wp" id="ctxWp" data-t="ctx.wp" hidden>Set destination in game</button>
+      <button type="button" role="menuitem" data-ctx="home" id="ctxHome" hidden>Set as my home</button>
+      <button type="button" role="menuitem" data-ctx="avoid" id="ctxAvoid"></button>
+      <button type="button" role="menuitem" data-ctx="dock" id="ctxDock"></button>
+      <button type="button" role="menuitem" data-ctx="info" data-t="ctx.info">Show info</button>
+      <button type="button" role="menuitem" data-ctx="range" data-t="ctx.range">Show jump range</button>
+      </div>
+      <div class="ctx-title ctx-maptitle" id="ctxMapTitle" data-t="ctx.map">Map</div>
+      <div class="ctx-sep" id="ctxSep"></div>
+      <div class="ctx-group" id="ctxGRoute"><div class="ctx-gh" data-t="ctx.gRoute">Route</div>
+      <button type="button" role="menuitem" data-ctx="goHome" id="ctxGoHome" data-t="home.go" hidden>Home</button>
+      <button type="button" role="menuitem" data-ctx="clear" id="ctxClear" data-t="ctx.clear">Clear route</button>
+      <button type="button" role="menuitem" data-ctx="swap" id="ctxSwap" data-t="ctx.swap">Swap start and destination</button>
+      <button type="button" role="menuitem" data-ctx="theraFrom" id="ctxTheraFrom" data-t="ctx.theraFrom">Set start: Thera</button>
+      <button type="button" role="menuitem" data-ctx="thera" id="ctxThera" data-t="ctx.thera">Set destination: Thera</button>
+      <button type="button" role="menuitem" data-ctx="fitRoute" id="ctxFitRoute" data-t="ctx.fitRoute">Show the whole route</button>
+      <button type="button" role="menuitem" data-ctx="avoidClear" id="ctxAvoidClear"></button>
+      </div>
+      <div class="ctx-group" id="ctxGView"><div class="ctx-gh" data-t="ctx.gView">View</div>
+      <button type="button" role="menuitem" data-ctx="fitAll" id="ctxFitAll" data-t="ctx.fitAll">Show the whole map</button>
+      <button type="button" role="menuitem" data-ctx="jita" id="ctxJita" data-t="ctx.jita">Center on Jita</button>
+      <button type="button" role="menuitem" data-ctx="rangeOff" id="ctxRangeOff" data-t="ctx.rangeOff">Hide jump / gate range</button>
+      </div>
+      <div class="ctx-group" id="ctxGLayer" hidden><div class="ctx-gh" data-t="ctx.gLayer">Layers and data</div>
+      </div>
+    </div>
+    <div class="map-hover-tip" id="mapHoverTip" role="tooltip" hidden></div>
+    <div class="map-legend" id="mapLegend" role="button" tabindex="0" hidden></div>
+    <section class="notice" id="notice" hidden></section>
+    <p class="hint" data-t="hint">Drag to pan · wheel to zoom · click for info · right-click for menu</p>
+  </main>
+
+  <aside class="lpanel" id="lpanel" hidden>
+    <div class="lpan-head"><span class="lpan-title" data-t="lp.title">视图筛选</span><button type="button" class="lpan-close" id="lpClose" data-ta="lp.hide" aria-label="Hide map panel" hidden><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4 6 8l4 4"/></svg></button></div>
+    <section class="lpan-sec" id="lpModes"><h3 data-t="ui.modes">Map modes</h3></section>
+    <section class="lpan-sec" id="lpLayers"><h3 data-t="ui.layers">Layers</h3></section>
+    <div class="lpan-rest" id="lpRest"></div>
+  </aside>
+  <div class="lp-grip" id="lpGrip" role="separator" aria-orientation="vertical" aria-controls="lpanel" tabindex="0" data-ta="grip.tip"></div>
+
+  <section class="util" id="util" hidden></section>
+  <section class="chain" id="chain" hidden></section>
+
+  <div class="side-grip" id="sideGrip" role="separator" aria-orientation="vertical" tabindex="0" data-ta="grip.tip"></div>
+  <aside class="side" id="side">
+    <div class="side-tools" id="sideTools">
+      <nav class="side-nav" id="sideNav" data-ta="nav.label"></nav>
+      <button type="button" class="sheet-toggle" id="sheetToggle" aria-expanded="true" aria-controls="sideNav">Hide</button>
+    </div>
+
+    <div class="side-body" id="sideBody">
+    <details class="card" id="infoCard" data-key="info" hidden>
+      <summary><span class="card-title" id="infoTitle"></span><span class="card-sum" id="infoSum"></span></summary>
+      <div class="card-body" id="info"></div>
+    </details>
+
+    <details class="card" id="measureCard" data-key="measure">
+      <summary><span class="card-title" data-t="card.measure">Route</span><span class="card-sum" id="measureSum"></span></summary>
+      <div class="card-body">
+        <div class="ends">
+          <div class="end"><label class="end-tag start" for="startIn" data-t="tag.start">Start</label><div class="end-box"><input id="startIn" class="end-in" type="text" autocomplete="off" spellcheck="false" data-tp="endPh" placeholder="Type a name or right-click the map"><ul class="suggest" role="listbox" hidden></ul></div></div>
+          <ol class="stop-list" id="stopList" hidden></ol>
+          <div class="end stop-add"><label class="end-tag stop" for="stopIn" data-t="tag.stop">Via</label><div class="end-box"><input id="stopIn" class="end-in" type="text" autocomplete="off" spellcheck="false" data-tp="stopPh" placeholder="Add a stop: type a name or right-click the map"><ul class="suggest" role="listbox" hidden></ul></div></div>
+          <div class="stop-acts" id="stopActs" hidden></div>
+          <div class="end"><label class="end-tag goal" for="goalIn" data-t="tag.goal">Goal</label><div class="end-box"><input id="goalIn" class="end-in" type="text" autocomplete="off" spellcheck="false" data-tp="endPh" placeholder="Type a name or right-click the map"><ul class="suggest" role="listbox" hidden></ul></div></div>
+          <div class="end-actions">
+            <button type="button" id="meFromBtn" data-t="me.from" hidden>From my location</button>
+            <button type="button" id="homeBtn" data-t="home.go" hidden>Home</button>
+            <button type="button" id="swap" data-t="swap">Swap</button>
+            <button type="button" id="fromThera" data-t="fromThera" data-ta="fromTheraTip">From Thera</button>
+            <button type="button" id="toThera" data-t="toThera" data-ta="toTheraTip">To Thera</button>
+            <button type="button" id="clear" data-t="clear">Clear</button>
+          </div>
+          <p class="note home-note" id="homeNote" hidden></p>
+        </div>
+        <div class="route-options">
+          <label class="check route-wh" id="routeWhLabel"><input type="checkbox" id="routeWh"> <span id="routeWhText" data-t="route.whUse">Use Thera, Turnur and chain wormholes in routes</span></label>
+          <label class="route-size-l" for="routeSize" data-t="whSize">My ship size</label>
+          <select id="routeSize"></select>
+          <button type="button" class="link" id="avoidJump" aria-controls="avoidBox"><span data-t="avoid">Avoid</span><span id="avoidCount"></span> ↓</button>
+        </div>
+        <p class="note" id="routeLayerNote" data-t="route.layersOff" hidden></p>
+        <dl class="nums" id="measureNums"></dl>
+        <details id="nxBox">
+          <summary data-t="nx.title">Nexum JSON</summary>
+          <p class="note" data-t="nx.note"></p>
+          <div class="actions"><button type="button" id="nxPick" data-t="nx.pick" disabled></button></div>
+          <input hidden type="file" id="nxFile" accept=".json,application/json" aria-label="Nexum JSON" disabled>
+          <p id="nxError" role="alert" data-t="nx.error" hidden></p>
+          <div id="nxPreview"></div>
+          <div class="actions">
+            <button id="nxApply" type="button" data-t="nx.apply" hidden></button>
+            <button id="nxCancel" type="button" data-t="nx.cancel" hidden></button>
+            <button id="nxClear" type="button" data-t="clear" hidden></button>
+          </div>
+          <div id="nxRoute" aria-live="polite"></div>
+        </details>
+        <div class="avoid" id="avoidBox" tabindex="-1" data-ta="avoidTitle"></div>
+        <div class="route-tools"><button type="button" id="routeSave" data-t="routeSave">Save route</button><button type="button" id="routeCopy" data-t="routeCopy">Copy as text</button><button type="button" id="routeWin" data-t="cw.open" data-tt="cw.tip" aria-pressed="false" hidden>Small window</button></div>
+        <label class="check near-alert" id="nearBox"><input type="checkbox" id="nearAlert" aria-describedby="nearStatus"> <span data-t="near.alert">Alerts for gate camps, gangs and tracked names near you</span></label>
+        <label class="near-range" id="nearRangeBox" hidden><span data-t="near.range">Alert range</span> <select id="nearRange"></select></label>
+        <div class="note" id="nearStatus" role="status" hidden></div>
+        <div class="saved-routes" id="savedRoutes"></div>
+      </div>
+    </details>
+
+    <details class="card" id="jumpCard" data-key="jump">
+      <summary><span class="card-title" data-t="card.jump">Jump route</span><span class="card-sum" id="jumpSum"></span></summary>
+      <div class="card-body">
+        <div class="ends" id="jumpEnds">
+          <div class="end"><label class="end-tag start" for="jStartIn" data-t="tag.start">Start</label><div class="end-box"><input id="jStartIn" class="end-in" type="text" autocomplete="off" spellcheck="false" data-tp="endPh"><ul class="suggest" role="listbox" hidden></ul></div></div>
+          <div class="end"><label class="end-tag goal" for="jGoalIn" data-t="tag.goal">Goal</label><div class="end-box"><input id="jGoalIn" class="end-in" type="text" autocomplete="off" spellcheck="false" data-tp="endPh"><ul class="suggest" role="listbox" hidden></ul></div></div>
+          <div class="end-actions"><button type="button" id="jSwap" data-t="swap">Swap</button><button type="button" id="jClear" data-t="clear">Clear</button></div>
+        </div>
+        <div class="ship">
+          <label for="ship" data-t="shipLabel">Ship for jump drive</label>
+          <select id="ship"></select>
+          <label for="jdc" data-t="jdcLabel">Jump Drive Calibration</label>
+          <select id="jdc"></select>
+        </div>
+        <details class="tip jump-more" id="jumpMore">
+          <summary data-t="jump.more">Fatigue, Lancers, docking</summary>
+          <div class="ship">
+          <label for="fatigueIn" data-t="fat.label">Jump fatigue left</label>
+          <input id="fatigueIn" class="fat-in" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="h:mm">
+          <p class="note fat-out" id="fatigueOut"></p>
+          <p class="note me-line" id="meJump" hidden></p>
+          <label class="check st-only"><input type="checkbox" id="noLancer"> <span data-t="noLancer">Skip stops with Lancer Dreadnoughts on killmails (30 days)</span></label>
+          <label for="dockCoal" data-t="dockCoalLabel">Count as dockable: sovereignty of</label>
+          <select id="dockCoal"></select>
+          </div>
+        </details>
+        <p class="note" id="superNote" data-t="dock.super" hidden>Supercarriers and titans dock only at a Keepstar.</p>
+        <p class="range" id="rangeText"></p>
+        <dl class="nums" id="jumpNums"></dl>
+        <div class="cap-opts" id="capOpts" role="radiogroup" data-ta="capOpts"></div>
+        <ol class="hops" id="hops"></ol>
+        <div class="jf-entry" id="jfEntry" hidden></div>
+        <div class="cyno">
+          <h3><label for="cynoIn" data-t="cyno.title">E-cyno check</label></h3>
+          <div class="end-box"><input id="cynoIn" class="end-in" type="text" autocomplete="off" spellcheck="false" data-tp="cyno.ph" placeholder="Lowsec or null system"><ul class="suggest" role="listbox" hidden></ul></div>
+          <div class="cyno-out" id="cynoOut"></div>
+        </div>
+        <details class="tip">
+          <summary data-t="capHow">How stops are picked</summary>
+          <p class="note" data-t="capNote">With the same number of jumps, stops where you can dock come first, then the shortest light years. NPC stations count by themselves; for citadels, right-click a system and mark it dockable, or pick a sovereignty above. "Other systems" swaps a stop for another one in range of both neighbours.</p>
+        </details>
+      </div>
+    </details>
+
+
+
+    <details class="card" id="whCard" data-key="wh">
+      <summary><span class="card-title" data-t="card.wh">Wormholes · Pochven</span><span class="card-sum" id="whSum"></span></summary>
+      <div class="card-body">
+        <p class="note" id="whNote"></p>
+        <div id="whList"></div>
+        <div id="pochBox"></div>
+      </div>
+    </details>
+
+    <details class="card" id="liveCard" data-key="live">
+      <summary><span class="card-title" data-t="card.live">Live fights</span><span class="card-sum" id="liveSum"></span></summary>
+            <div class="card-body" id="liveBox"></div>
+    </details>
+
+    <details class="card" id="chatAlertCard" data-key="chatalert">
+      <summary><span class="card-title">星系预警</span><span class="card-sum" id="caCardSum">未连接</span></summary>
+      <div class="card-body ca-body">
+        <details class="ca-folder-fold" id="caFolderFold" open>
+          <summary><span>选择文件夹</span><span class="ca-hint" id="caScanTime">最近扫描 —</span></summary>
+          <div class="ca-folder-body">
+            <div class="ca-status" id="caStatus" role="status">选择 EVE 的 <b>Chatlogs</b> 文件夹（…\Documents\EVE\logs\Chatlogs）。纯本地解析，不上传；首次授权后浏览器会自动记住。</div>
+            <div class="ca-actions">
+              <button type="button" class="ca-btn primary" id="caConnectBtn">接入本地 Chatlogs</button>
+              <button type="button" class="ca-btn" id="caRestoreBtn" hidden>恢复上次连接</button>
+              <button type="button" class="ca-btn" id="caRescanBtn" disabled>重新扫描</button>
+            </div>
+            <div class="ca-msg" id="caChatMsg" role="status"></div>
+          </div>
+        </details>
+        <details class="ca-sec ca-chan-sec" id="caChanSec" open>
+          <summary><span>预警频道</span><span class="ca-hint" id="caChanCount">未选择</span></summary>
+          <div class="ca-actions">
+            <button type="button" class="ca-btn" id="caChanAll">全选</button>
+            <button type="button" class="ca-btn" id="caChanNone">清空</button>
+          </div>
+          <div class="ca-chan-list" id="caChanList"></div>
+          <p class="note" id="caChanNote"></p>
+        </details>
+        <div class="ca-sec">
+          <h4><span>预警星系</span><span class="ca-hint">1–5 跳内预警</span></h4>
+          <div class="ca-sys-row">
+            <div class="ca-sys-inwrap">
+              <input id="caSysIn" type="text" autocomplete="off" spellcheck="false" placeholder="输入星系名，如 39P-1J">
+              <div class="ca-sys-sug" id="caSysSug" hidden></div>
+            </div>
+            <button type="button" class="ca-btn primary" id="caAddSys">添加</button>
+          </div>
+          <select id="caRange" aria-label="预警跳数">
+            <option value="1">1 跳</option>
+            <option value="2">2 跳</option>
+            <option value="3">3 跳</option>
+            <option value="4">4 跳</option>
+            <option value="5">5 跳</option>
+          </select>
+          <div class="ca-chips" id="caSysChips"></div>
+          <div class="ca-msg" id="caSysMsg" role="status"></div>
+        </div>
+        <div class="ca-sec">
+          <h4><span>当前目标</span><span class="ca-hint" id="caActiveCnt"></span></h4>
+          <div class="ca-active-list" id="caActive"></div>
+        </div>
+        <div class="ca-feed-wrap" id="caFeedWrap">
+          <div class="ca-feed-head"><span>最近播报</span><span id="caFeedCnt"></span></div>
+          <div class="ca-feed" id="caFeed"></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="card" id="localAlertCard" data-key="local">
+      <summary><span class="card-title">本地预警</span><span class="card-sum" id="localCardSum">未共享</span></summary>
+      <div class="card-body local-card-body">
+        <div class="side-info">
+          <div class="side-info-head">
+            <div class="side-info-title">识别状态</div>
+            <span class="side-fps" id="fpsMeta">1 fps</span>
+          </div>
+          <div class="meta-row"><span>最近成功</span><span class="val" id="lastSuccess">—</span></div>
+          <div class="meta-row"><span>识别引擎</span><span class="val" id="engineMeta">本地识别引擎 · 就绪</span></div>
+          <div class="stale-warn" id="staleWarn">画面超过 5 秒未更新，识别结果已过期，声音提醒已暂停。请重新点击「选择共享窗口」。</div>
+          <div class="idle-hint" id="idleHint">待共享 · 尚未监控</div>
+        </div>
+
+        <div class="local-section">
+          <div class="side-label">操作</div>
+          <button class="btn btn-primary local-share-btn" id="btnShareCard" title="选择要识别的 EVE 游戏窗口">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.6" y="2.4" width="12.8" height="8.6" rx="1.6" stroke="currentColor" stroke-width="1.5"/><path d="M5.4 13.2h5.2M8 11v2.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>选择共享窗口</button>
+          <div class="local-btn-row">
+            <button class="btn btn-sm btn-ghost" id="btnCoords" disabled title="在下方输入坐标与宽高，精确框选识别区域">坐标框选</button>
+            <button class="btn btn-sm" id="btnClearRegion" disabled title="清除当前框选区域">清除区域</button>
+          </div>
+          <div class="local-coords">
+            <span class="coord">X <input type="number" id="inX" min="0" step="1" value="0" disabled></span>
+            <span class="coord">Y <input type="number" id="inY" min="0" step="1" value="0" disabled></span>
+            <span class="coord">宽 <input type="number" id="inW" min="6" step="1" value="0" disabled></span>
+            <span class="coord">高 <input type="number" id="inH" min="6" step="1" value="0" disabled></span>
+          </div>
+          <button class="btn btn-sm local-apply-btn" id="btnApply" disabled title="按输入的坐标和宽高应用识别区域">应用区域</button>
+        </div>
+
+        <div class="local-section">
+          <div class="side-label local-section-title">预警设置</div>
+          <div class="side-section">
+            <div class="side-label">提示音</div>
+            <div class="preview-row">
+              <button class="btn btn-sm" id="btnPreview" title="试听当前音量的提示音">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2.5 6.2v3.6h2.6L8.6 12V4L5.1 6.2H2.5z" fill="currentColor"/><path d="M10.7 5.6a3.4 3.4 0 010 4.8M12.5 4a5.8 5.8 0 010 8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>试听提示音</button>
+              <div class="vol-wrap">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex:none"><path d="M2.5 6.2v3.6h2.6L8.6 12V4L5.1 6.2H2.5z" fill="currentColor"/></svg>
+                <input type="range" id="volume" min="0" max="100" step="1" value="80" aria-label="提示音音量">
+                <span class="vol-val" id="volVal">80%</span>
+              </div>
+            </div>
+          </div>
+          <div class="side-section">
+            <div class="sens-head">
+              <span class="side-label">识别灵敏度</span>
+              <span id="sensVal">6</span>
+            </div>
+            <div class="side-desc">数值越高越灵敏，越容易识别正在淡出的图标（1–10）</div>
+            <div class="sens-wrap"><input type="range" id="sensRange" min="1" max="10" step="1" value="6" aria-label="识别灵敏度"></div>
+          </div>
+          <p class="side-usage"><b>使用方法</b>：在总览中把中立等白色图标改为红色即可识别。</p>
+        </div>
+      </div>
+    </details>
+
+    <details class="card" id="lookCard" data-key="look">
+      <summary><span class="card-title" data-t="card.look">设置</span></summary>
+      <div class="card-body look-body" id="lookPop"></div>
+      <div class="ca-sec ca-reminder" id="caReminderSec">
+        <h4><span>提醒设置</span><span class="ca-hint">红色 / 离开</span></h4>
+        <label class="ca-switch"><span>提示音</span><input type="checkbox" id="caSound"><i aria-hidden="true"></i></label>
+        <label class="ca-switch"><span>浏览器通知</span><input type="checkbox" id="caNotify"><i aria-hidden="true"></i></label>
+        <label class="ca-switch"><span>自动定位到预警星系</span><input type="checkbox" id="caFollow"><i aria-hidden="true"></i></label>
+        <label class="ca-slider">
+          <span class="ca-sl-head"><span>红色预警停留时间</span><b id="caRedVal">60 秒</b></span>
+          <input id="caRedSec" type="range" min="30" max="300" step="5" value="60">
+        </label>
+        <label class="ca-slider">
+          <span class="ca-sl-head"><span>离开黄色停留时间</span><b id="caYelVal">60 秒</b></span>
+          <input id="caYelSec" type="range" min="30" max="300" step="5" value="60">
+        </label>
+        <div class="ca-msg" id="caSetMsg" role="status"></div>
+      </div>
+    </details>
+
+    <details class="card" id="legendCard" data-key="legend">
+      <summary><span class="card-title" data-t="card.legend">Legend</span><span class="card-sum" id="legendSum"></span></summary>
+      <div class="card-body" id="legend"></div>
+    </details>
+
+    <details class="card" data-key="source">
+      <summary><span class="card-title" data-t="card.source">Data sources</span></summary>
+      <div class="card-body"><p class="note" id="source"></p></div>
+    </details>
+    </div>
+
+  </aside>
+
+</div>
+<!-- /body -->
+<!-- 频道预警横幅 -->
+<section class="ca-banner" id="caBanner" role="alert" aria-live="assertive" aria-atomic="true" hidden>
+  <div class="ca-banner-bar" id="caBannerBar"></div>
+  <button type="button" class="ca-banner-x" id="caBannerClose" aria-label="关闭预警">×</button>
+  <div class="ca-banner-kicker" id="caBannerKicker"></div>
+  <div class="ca-banner-title" id="caBannerTitle"></div>
+  <div class="ca-banner-sub" id="caBannerSub"></div>
+  <div class="ca-banner-actions"><button type="button" class="ca-b-btn" id="caBannerLocate">定位星系</button></div>
+</section>
+<!-- 收支助手浮游窗 -->
+<div class="wallet-layer" id="walletLayer">
+  <button type="button" class="wallet-fab" id="walletFab" aria-label="打开收支助手" aria-expanded="false" title="收支助手">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a1 1 0 0 1 1 1v2"/>
+      <rect x="3" y="7" width="18" height="12" rx="2.5"/>
+      <path d="M15.5 12.5H21v2.5h-5.5a1.25 1.25 0 0 1 0-2.5z"/>
+    </svg>
+  </button>
+
+  <section class="wallet-win" id="walletWin" role="dialog" aria-modal="false" aria-label="EVE 钱包 · 收支助手" hidden>
+    <header class="wallet-head" id="walletHead" title="拖动移动窗口，双击最小化">
+      <span class="wallet-head-ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a1 1 0 0 1 1 1v2"/>
+          <rect x="3" y="7" width="18" height="12" rx="2.5"/>
+          <path d="M15.5 12.5H21v2.5h-5.5a1.25 1.25 0 0 1 0-2.5z"/>
+        </svg>
+      </span>
+      <div class="wallet-head-text">
+        <span class="wallet-kicker">VAULT-TEC · ROBCO TERMLINK</span>
+        <h1 class="wallet-title">EVE 钱包 <span>· 收支助手</span></h1>
+      </div>
+      <div class="wallet-actions">
+        <button type="button" class="wallet-min" id="walletMinBtn" aria-label="最小化到钱包图标" title="最小化到钱包图标">—</button>
+      </div>
+    </header>
+
+    <div class="wallet-body" id="walletBody">
+      <div class="wl-sub">
+        收支流水快速统计：钱包 → 交易，<b>Ctrl+A 全选 → Ctrl+C 复制</b>，粘贴到下方即可。
+      </div>
+
+      <div class="wl-card">
+        <div class="wl-card-head">
+          <span class="h-ico"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 6h7M4.5 8.5h7M4.5 11h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+          <h3>钱包流水</h3>
+          <span class="h-right">本地解析</span>
+        </div>
+        <textarea id="input" class="wl-textarea" spellcheck="false" placeholder="多个角色的钱包日志可直接依次粘贴，自动合并统计"></textarea>
+        <div class="wl-btn-row">
+          <button type="button" class="wl-btn primary" id="btnParse">解析并统计</button>
+          <button type="button" class="wl-btn" id="btnClear">清空</button>
+        </div>
+        <div class="wl-hint" id="hint" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="wl-card is-collapsed" id="appraisalCard">
+        <div class="wl-card-head wl-hist-head" id="appraisalHead" role="button" tabindex="0" aria-expanded="false" aria-controls="appraisalBodyWrap" title="展开垃圾估价">
+          <span class="h-ico"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 5.2c0-.9.7-1.4 1.6-1.4h5.2L10.6 6h2c.8 0 1.5.6 1.5 1.5v4.3c0 .9-.7 1.4-1.6 1.4H3.6c-.9 0-1.6-.6-1.6-1.4V5.2z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 8.6h6M5 11h3.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+          <h3>垃圾估价</h3>
+          <label class="wl-head-switch" title="将垃圾估价计入收益（吉他 buy 90%）"><input type="checkbox" class="wl-switch" id="appraisalToggle" aria-label="将垃圾估价计入收益（吉他 buy 90%）"><span class="wl-head-switch-t">吉他 buy 90%</span></label>
+          <span class="h-right">ESI 市价</span>
+          <span class="wl-hist-chev" aria-hidden="true">▸</span>
+        </div>
+        <div class="wl-hist-body" id="appraisalBodyWrap" style="margin-top:10px;" hidden>
+          <textarea id="appraisalInput" class="wl-textarea wl-textarea-sm" spellcheck="false" placeholder="在此粘贴游戏内复制的物品清单，粘贴后自动估价"></textarea>
+          <div id="appraisalResult" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <div id="results" style="display:none;">
+        <div class="wl-toolbar">
+          <label>选择日期</label>
+          <select id="dateSelect"></select>
+          <label class="wl-toggle"><input type="checkbox" id="excludeDonation"> 排除玩家捐助（转给外部玩家）</label>
+        </div>
+
+        <div class="wl-cards">
+          <div class="wl-stat"><div class="label">收入合计</div><div class="value income" id="sumIncome">0</div></div>
+          <div class="wl-stat"><div class="label">支出合计</div><div class="value expense" id="sumExpense">0</div></div>
+          <div class="wl-stat"><div class="label">结余</div><div class="value net-pos" id="sumNet">0</div></div>
+        </div>
+
+        <div class="wl-grid-2">
+          <div class="wl-card">
+            <div class="section-title">收入明细 <span class="tag">+</span></div>
+            <div class="wl-table-scroll">
+              <table class="wl-table">
+                <thead><tr><th>类别</th><th>笔数</th><th>金额（星币）</th></tr></thead>
+                <tbody id="incomeBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="wl-card">
+            <div class="section-title">支出明细 <span class="tag">−</span></div>
+            <div class="wl-table-scroll">
+              <table class="wl-table">
+                <thead><tr><th>类别</th><th>笔数</th><th>金额（星币）</th></tr></thead>
+                <tbody id="expenseBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="wl-card">
+          <div class="section-title">按角色汇总</div>
+          <div class="wl-table-scroll">
+            <table class="wl-table wl-table-mid">
+              <thead><tr><th>角色</th><th>收入</th><th>支出</th><th>结余</th><th>笔数</th></tr></thead>
+              <tbody id="charBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="wl-card">
+          <details class="wl-details">
+            <summary>查看当日全部交易明细</summary>
+            <div class="wl-table-scroll" style="margin-top:10px;">
+              <table class="wl-table wl-table-wide">
+                <thead><tr><th>时间</th><th>类型</th><th>角色</th><th>金额</th><th>余额</th><th>说明</th></tr></thead>
+                <tbody id="detailBody"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="wl-card is-collapsed" id="historyCard">
+        <div class="wl-card-head wl-hist-head" id="historyHead" role="button" tabindex="0" aria-expanded="false" aria-controls="historyBodyWrap" title="展开收益历史">
+          <span class="h-ico"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2.5 13.5h11M3.5 10.5l3-3 2.5 2 3.5-4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 4.5H12.5V6.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <h3>收益历史</h3>
+          <span class="h-right" id="historySummary">本地保存</span>
+          <button type="button" class="wl-hist-clear" id="historyClearBtn" title="清除所有历史记录">清除历史</button>
+          <span class="wl-hist-chev" aria-hidden="true">▸</span>
+        </div>
+        <div class="wl-hist-body" id="historyBodyWrap" hidden>
+          <div class="wl-hist-confirm hide" id="historyConfirm" role="alertdialog" aria-label="清除所有历史记录确认">
+            <span class="wl-hist-confirm-t">确定清除所有历史记录？此操作无法撤销。</span>
+            <span class="wl-hist-confirm-acts">
+              <button type="button" class="wl-btn" id="historyConfirmCancel">取消</button>
+              <button type="button" class="wl-btn danger" id="historyConfirmOk">确认清除</button>
+            </span>
+          </div>
+          <div class="wl-hist-list" id="historyBars"></div>
+          <details class="wl-details" id="historyDetails">
+            <summary>查看全部历史记录</summary>
+            <div class="wl-table-scroll" style="margin-top:10px;">
+              <table class="wl-table wl-table-mid">
+                <thead><tr><th>周期</th><th>收入</th><th>支出</th><th>结余</th><th>笔数</th></tr></thead>
+                <tbody id="historyBody"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </div>
+
+    </div>
+    <div class="wl-foot">解析与历史记录仅保存在本机浏览器；仅启用垃圾估价时访问 EVE 公开市场接口。</div>
+    <div class="wallet-resize" id="walletResize" aria-label="拖动调整钱包窗口大小" title="拖动右下角调整窗口宽高"></div>
+  </section>
+</div>
+<!-- 塌洞助手浮游窗 -->
+<div class="wh-layer" id="whLayer">
+  <button type="button" class="wh-fab" id="whFab" aria-label="打开塌洞助手" aria-expanded="false" title="塌洞助手">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.3" stroke-width="1.5"/>
+      <path d="M19 6.6C16.3 4.2 11.9 4.4 9.1 6.7 6 9.2 5.2 13.8 7.7 17.1c2.3 3 6.7 3.2 9.4.7 2.1-2 2.1-5.3.3-7.5-1.7-2-4.7-2.3-6.8-1-1.6 1-2.2 3-1.4 4.5" stroke-width="1.5"/>
+      <circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/>
+    </svg>
+  </button>
+
+  <section class="wh-win" id="whWin" role="dialog" aria-modal="false" aria-label="塌洞助手" hidden>
+    <header class="wh-head" id="whHead" title="拖动移动窗口，双击最小化">
+      <span class="wh-head-ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.3" stroke-width="1.5"/>
+          <path d="M19 6.6C16.3 4.2 11.9 4.4 9.1 6.7 6 9.2 5.2 13.8 7.7 17.1c2.3 3 6.7 3.2 9.4.7 2.1-2 2.1-5.3.3-7.5-1.7-2-4.7-2.3-6.8-1-1.6 1-2.2 3-1.4 4.5" stroke-width="1.5"/>
+          <circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/>
+        </svg>
+      </span>
+      <div class="wh-head-text">
+        <h1 class="wh-title">塌洞助手</h1>
+      </div>
+      <div class="wh-actions">
+        <button type="button" class="wh-head-btn wh-settings" id="whSettingsBtn" aria-haspopup="dialog" aria-expanded="false" title="打开设置">设置</button>
+        <button type="button" class="wh-head-btn wh-min" id="whMinBtn" aria-label="最小化到塌洞助手图标" title="最小化到塌洞助手图标">—</button>
+      </div>
+    </header>
+    <div class="wh-body">
+      <iframe class="wh-frame" id="whFrame" title="塌洞助手" data-src="wh-calc.html"></iframe>
+    </div>
+    <div class="wh-resize" id="whResize" aria-label="拖动调整塌洞助手窗口大小" title="拖动右下角调整窗口宽高"></div>
+  </section>
+</div>
+<!-- app scripts -->
+<!-- 本地识别预警视图（与星图页同页，通过顶部选项按钮切换） -->
+<div id="localView" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="pb-emblem" width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <g stroke="currentColor" stroke-width="1.15" stroke-linecap="round" opacity=".55">
+          <line x1="5" y1="24" x2="12" y2="9"/>
+          <line x1="12" y1="9" x2="19" y2="17"/>
+          <line x1="19" y1="17" x2="28" y2="7"/>
+          <line x1="19" y1="17" x2="31" y2="24"/>
+          <line x1="31" y1="24" x2="18" y2="29"/>
+          <line x1="18" y1="29" x2="19" y2="17"/>
+        </g>
+        <g fill="currentColor">
+          <circle class="em-dot" cx="5" cy="24" r="2.1" opacity=".55"/>
+          <circle class="em-dot" cx="12" cy="9" r="2.3" opacity=".8"/>
+          <circle class="em-dot" cx="19" cy="17" r="2.6" opacity="1"/>
+          <circle class="em-dot" cx="28" cy="7" r="2" opacity=".6"/>
+          <circle class="em-dot" cx="31" cy="24" r="2.2" opacity=".7"/>
+          <circle class="em-dot" cx="18" cy="29" r="2.1" opacity=".5"/>
+        </g>
+      </svg>
+      <script>
+      (function () {
+        var dots = document.querySelectorAll('.pb-emblem .em-dot');
+        for (var i = 0; i < dots.length; i++) {
+          dots[i].style.opacity = (0.35 + Math.random() * 0.65).toFixed(2);
+        }
+      })();
+      </script>
+      <div class="brand-text">
+        <span class="brand-kicker">VAULT-TEC · ROBCO TERMLINK</span>
+        <h1 class="brand-name">EVE网页预警 · 跳跃规划</h1>
+      </div>
+    </div>
+    <div class="top-actions" id="localSwSlot" aria-label="预警与视图切换"></div>
+  </header>
+
+  <main class="layout">
+    <!-- ======================= stage ======================= -->
+    <section class="card stage-card">
+      <div class="stage-toolbar">
+        <span class="pill" id="statusPill" data-tone="idle"><span class="dot"></span><span id="statusText">待共享 · 尚未监控</span></span>
+        <span class="hostile-pill" id="hostilePill" title="当前红色敌对数量"><span class="hp-tri" aria-hidden="true">▲</span><span class="hp-label">敌对</span><b id="cntHostile">—</b></span>
+        <span class="src-info" id="sourceInfo"></span>
+        <div class="local-top-ctl" id="localTopCtl">
+          <label class="pause-toggle local-power-toggle" id="pauseToggleWrap" title="开启或暂停识别，暂停时保留共享画面与选区" hidden>
+            <span class="local-power-label">识别开关</span>
+            <span class="local-power-right">
+              <input type="checkbox" class="pause-switch" id="pauseToggle" role="switch" aria-label="开启或暂停识别" checked>
+              <span class="pause-label" id="pauseLabel">开启</span>
+            </span>
+          </label>
+          <button class="btn btn-sm btn-danger local-mute-btn" id="btnMute" title="仅对当前这批敌对消音，敌对数量变化后自动恢复提示音" disabled>
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2.5 6.2v3.6h2.6L8.6 12V4L5.1 6.2H2.5z" fill="currentColor"/><path d="M10.8 6l3.2 3.2M14 6l-3.2 3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>本轮消音</button>
+        </div>
+      </div>
+
+      <div class="stage" id="localStage">
+        <div class="stage-inner" id="stageInner">
+          <div class="viewport" id="viewport">
+            <video id="video" muted playsinline></video>
+            <canvas id="overlay"></canvas>
+          </div>
+
+          <div class="stage-empty" id="stageEmpty">
+            <svg class="radar" viewBox="0 0 74 74" fill="none" aria-hidden="true">
+              <circle cx="37" cy="37" r="30" stroke="currentColor" stroke-width="2"/>
+              <circle cx="37" cy="37" r="19" stroke="currentColor" stroke-opacity=".45" stroke-width="1.6"/>
+              <circle cx="37" cy="37" r="7" fill="currentColor"/>
+              <path d="M37 3v9M37 62v9M3 37h9M62 37h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <path d="M37 37L58 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <h2>共享 EVE 窗口，框选本地频道图标列</h2>
+            <p>共享窗口后，在画面上框选本地频道成员名字左侧的状态图标列；出现红色敌对飞行员时会立即响铃。<br>识别全程在本机完成，画面不会上传。</p>
+            <div class="empty-btns">
+              <button class="btn btn-primary" id="btnShare2">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><rect x="1.6" y="2.4" width="12.8" height="8.6" rx="1.6" stroke="currentColor" stroke-width="1.5"/><path d="M5.4 13.2h5.2M8 11v2.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>选择共享窗口</button>
+            </div>
+            <div class="empty-tip"><b>提示</b>：请先在游戏总览中把中立等白色图标改为红色，并勾选「禁用浅色背景」，再开始识别。</div>
+          </div>
+        </div>
+        <div class="stage-frame" aria-hidden="true"></div>
+      </div>
+
+    </section>
+
+  </main>
+
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<!-- 多标签页同时使用两类预警时的提醒弹窗 -->
+<div class="coexist-backdrop" id="coexistModal" hidden>
+  <div class="coexist-box" role="alertdialog" aria-modal="true" aria-labelledby="coexistTitle" aria-describedby="coexistText">
+    <h2 id="coexistTitle">检测到另一个标签页正在运行预警</h2>
+    <p id="coexistText"></p>
+    <div class="coexist-actions">
+      <button type="button" class="coexist-btn" id="coexistCancel" hidden>返回</button>
+      <button type="button" class="coexist-btn primary" id="coexistContinue">继续同时使用</button>
+    </div>
+  </div>
+</div>
+
+<script defer src="app/i18n-zh.js?v=2cfc5d9c08"></script>
+<script defer src="app/page-text.js?v=4c52f5df61"></script>
+<script defer src="app/net.js?v=37a9b78567"></script>
+<script defer src="data/map.js?v=abcc42cc4b"></script>
+<script defer src="data/map_live.js?v=bfe90fffb8"></script>
+<script defer src="data/ships.js?v=96d976765f"></script>
+<script defer src="app/live.js?v=cd594844bf"></script>
+<script defer src="app/killfeed.js?v=90ce11d718"></script>
+<script defer src="app/live-intel.js?v=604ab28033"></script>
+<script defer src="app/intel-alerts.js?v=aa41b8cd0f"></script>
+<script defer src="app/alert-delivery.js?v=49e243c18a"></script>
+<script defer src="app/refresh-schedule.js?v=2027639636"></script>
+<script defer src="app/map-settings.js?v=e1d8b453ef"></script>
+<script defer src="app/map-layers.js?v=08d1fbf34f"></script>
+<script defer src="app/pilot-watch.js?v=662d83d6bb"></script>
+<script defer src="app/compact.js?v=8d5649b6cb"></script>
+<script defer src="app/livewar.js?v=3eb88409aa"></script>
+<script defer src="app/whref.js?v=bac350108c"></script>
+<script defer src="app/util.js?v=955e6ea321"></script>
+<script defer src="app/chain.js?v=e163ef2eef"></script>
+<script defer src="app/coal.js?v=bf012559a9"></script>
+<script defer src="app/nexum.js?v=4b4aaf04cd"></script>
+<script defer src="app/viewport.js?v=bd12e7a1cf"></script>
+<script defer src="app/fatigue.js?v=ab8b9b7f97"></script>
+<script defer src="app/risk-trend.js?v=d6d59eaabd"></script>
+<script defer src="app/gate-risk.js?v=90aac6e113"></script>
+<script defer src="app/route-view.js?v=6a3cd42299"></script>
+<script defer src="app/route-layers.js?v=1e14a88d3e"></script>
+<script defer src="app/route.js?v=d69635b3a5"></script>
+<script>window.WCDraw={init:function(){},setLang:function(){},paint:function(){},active:function(){return!1},down:function(){},up:function(){},move:function(){},hover:function(){},clear:function(){},count:function(){return 0},canRoom:function(){return!1},openRoom:function(){},invited:function(){return!1},inRoom:function(){return!1},roomRelay:null};</script>
+
+<script defer src="app/map.js?v=5de9384601"></script>
+<script defer src="app/chat-alert.js?v=7cd57cd78c"></script>
+<script defer src="app/wallet.js?v=8b2bd871f6"></script>
+<script defer src="app/wormhole.js?v=f6246e64c4"></script>
+<script defer src="app/local-alert.js?v=a497f21fa7"></script>
+<script defer src="app/mode-switch.js?v=f03a286533"></script>
+</body>
+</html>

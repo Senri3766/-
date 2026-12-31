@@ -1,0 +1,222 @@
+/* 单页预警切换按钮（星系预警 / 本地预警 / 虫洞链 / 虫洞表） + 多标签页提醒 */
+.mode-hidden{display:none !important}
+.map-sw .mode-tab{
+  --lc:var(--amber);
+  cursor:pointer; display:inline-flex; align-items:center; justify-content:center;
+  padding:4px 10px; border:0; border-radius:6px; background:transparent;
+  font-family:var(--mono) !important; font-size:calc(12px * var(--fz,1)); font-weight:800;
+  letter-spacing:.05em; white-space:nowrap; color:color-mix(in srgb,var(--lc) 72%,#c9ffdc) !important;
+  box-shadow:none !important; text-shadow:none !important;
+  transition:background .15s,color .15s,box-shadow .15s;
+}
+.map-sw .mode-tab[data-mode-tab="local"]{ --lc:var(--alarm); }
+.map-sw .mode-tab:hover,.map-sw .mode-tab:focus-visible{
+  color:#f2fff7 !important;
+  background:color-mix(in srgb,var(--lc) 12%,transparent) !important;
+}
+.map-sw .mode-tab[aria-selected="true"]{
+  color:#f2fff7 !important;
+  background:color-mix(in srgb,var(--lc) 24%,#06100a) !important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lc) 55%,transparent) !important;
+}
+.map-sw .map-sw-sep{ width:1px; flex:none; align-self:stretch; margin:3px 3px; background:var(--line-2,#2f6a45); }
+#localView .top-actions .map-sw{ order:0 !important; flex:0 1 auto; max-width:100%; }
+
+/* 多标签页同时开启两类预警时的页内提醒 */
+.coexist-backdrop{
+  position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center;
+  padding:20px; background:rgba(2,7,4,.72); backdrop-filter:blur(2px);
+}
+.coexist-backdrop[hidden]{display:none !important}
+.coexist-box{
+  width:min(460px,100%); box-sizing:border-box; padding:20px 22px 18px; border-radius:12px;
+  color:var(--text,#c9ffdc); background:linear-gradient(180deg,#0a170e,#050d08);
+  border:1px solid var(--line-2,#2f6a45);
+  box-shadow:0 0 0 1px rgba(0,0,0,.7),0 22px 60px rgba(0,0,0,.75),inset 0 0 34px rgba(0,0,0,.5);
+  font-family:var(--mono,Consolas,monospace);
+}
+.coexist-box h2{margin:0 0 10px; font-size:16px; letter-spacing:.08em; color:#ffd666; text-shadow:0 0 8px rgba(255,214,102,.28)}
+.coexist-box p{margin:0 0 16px; font-size:13px; line-height:1.75; color:#a7f4c0}
+.coexist-box p b{color:#ffd666}
+.coexist-actions{display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap}
+.coexist-btn{
+  cursor:pointer; padding:7px 16px; border-radius:7px; font:inherit; font-size:12px; font-weight:800; letter-spacing:.08em;
+  color:#a6ffcb; background:rgba(43,255,138,.05); border:1px solid #4d9a6c;
+  box-shadow:inset 3px 0 0 rgba(43,255,138,.58);
+}
+.coexist-btn:hover{color:#03150a; background:#2bff8a; border-color:#2bff8a}
+.coexist-btn.primary{color:#03150a; background:linear-gradient(180deg,#9dffc4,#2bdc80); border-color:#a6ffcb; box-shadow:0 0 18px rgba(43,255,138,.4)}
+.coexist-btn.primary:hover{filter:brightness(1.08)}
+.coexist-btn[hidden]{display:none !important}
+@media (max-width:640px){
+  .bar-nav .mode-tab{ padding:4px 8px; letter-spacing:.04em; }
+  #localView .top-actions .mode-tab{ padding:5px 10px; }
+}
+
+@media (max-width:640px){
+  .map-sw .mode-tab{ padding:4px 5px; font-size:calc(11px * var(--fz,1)); letter-spacing:0; }
+  .map-sw .map-sw-sep{ margin:2px 1px; }
+  #localView .top-actions .map-sw{ flex-wrap:nowrap; }
+}
+
+/* =====================================================================
+ *  统一布局：本地预警舞台覆盖星图区域，右侧复用星图侧栏与「本地预警」卡片
+ * ===================================================================== */
+#sideNav .sn[data-card="local"]{ display:none !important; }
+html:not([data-view-screen="local"]) #localAlertCard{ display:none !important; }
+
+@media (min-width:1061px){
+  /* 本地预警屏：隐藏左侧星图面板，让地图舞台列占满左区，仍保留右侧栏 */
+  html[data-view-screen="local"] #app{
+    grid-template-columns:minmax(0,1fr) min(var(--side-w),50vw);
+    grid-template-areas:"bar bar" "stage side" "ad side";
+  }
+  html[data-view-screen="local"] #app.side-off{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"bar" "stage" "ad";
+  }
+  html[data-view-screen="local"] #app #lpanel,
+  html[data-view-screen="local"] #app #lpGrip,
+  html[data-view-screen="local"] #app #lpOpen{ display:none !important; }
+  html[data-view-screen="local"] #app .bar .search,
+  html[data-view-screen="local"] #app .bar #mapTools,
+  html[data-view-screen="local"] #app .bar #mapMenu,
+  html[data-view-screen="local"] #app .bar .top-meta,
+  html[data-view-screen="local"] #app .bar .bar-end{ display:none !important; }
+  html[data-view-screen="local"] #app .bar .map-sw{ margin-left:0; }
+
+  html[data-view-screen="local"] #localView{
+    display:block; position:fixed; z-index:4; overflow:hidden;
+    margin:0; padding:0; background:transparent; font-size:var(--fs-body);
+  }
+  html[data-view-screen="local"] #localView .topbar{ display:none !important; }
+  html[data-view-screen="local"] #localView .layout{
+    display:block; position:static; max-width:none; margin:0; padding:0; height:100%;
+  }
+  html[data-view-screen="local"] #localView .stage-card{
+    width:100%; height:100%; margin:0; border-radius:10px;
+  }
+  html[data-view-screen="local"] #localView .stage-toolbar{
+    position:absolute; left:12px; top:10px; right:12px; z-index:8;
+    width:auto; max-width:none; padding:0; margin:0;
+    background:transparent; border:0; box-shadow:none;
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    pointer-events:none;
+  }
+  html[data-view-screen="local"] #localView .stage-toolbar::before{ display:none; }
+  html[data-view-screen="local"] #localView .stage-toolbar .pill{ background:#030704; }
+  html[data-view-screen="local"] #localView .stage-toolbar .hostile-pill{
+    background:linear-gradient(rgba(4,11,7,.86),rgba(4,11,7,.86));
+  }
+  html[data-view-screen="local"] #localView .stage-toolbar .src-info{
+    color:#8fd0a8; text-shadow:0 1px 4px rgba(0,0,0,.9);
+  }
+  /* 本地预警右上角控制组：预警滑块在上，「本轮消音」独立置于其下方，右侧对齐 */
+  html[data-view-screen="local"] #localView .stage-toolbar .local-top-ctl{
+    position:absolute; top:-1px; right:0; z-index:10;
+    display:flex; flex-direction:column; align-items:stretch; gap:8px;
+    pointer-events:none;
+  }
+  html[data-view-screen="local"] #localView .stage-toolbar .local-top-ctl .pause-toggle{
+    position:static; top:auto; right:auto; flex:none; height:32px; margin:0; padding:0 10px 0 8px;
+    pointer-events:auto;
+  }
+  html[data-view-screen="local"] #localView .stage-toolbar .local-top-ctl #btnMute{
+    width:100%; height:32px; margin:0; padding:0 10px; flex:none;
+    font-size:12px; letter-spacing:.04em; gap:5px; pointer-events:auto;
+  }
+  html[data-view-screen="local"] #localView .stage-toolbar .local-top-ctl #btnMute svg{ width:13px; height:13px; }
+  /* 未共享窗口时滑块隐藏，消音按钮也不单独悬空显示 */
+  html[data-view-screen="local"] #localView .stage-toolbar #pauseToggleWrap[hidden] + #btnMute{ display:none !important; }
+  html[data-view-screen="local"] #app.side-off ~ #localView .stage-toolbar .local-top-ctl{
+    right:71px;
+  }
+  html[data-view-screen="local"] #localView .stage{
+    flex:1; height:auto; min-height:0; border-top:0;
+  }
+  html[data-view-screen="local"] #localView .stage-inner{ padding:18px; }
+  html[data-view-screen="local"] #localView .stage-empty{ inset:0; right:0; }
+  html[data-view-screen="local"] #localView .stage-empty .empty-btns{ display:none !important; }
+  html[data-view-screen="local"] #localView .stage-empty h2{ margin-top:14px; }
+
+  /* 右侧标签：本地预警屏用「本地预警」占用星系预警标签位，原槽位显示「设置」 */
+  html[data-view-screen="local"] #sideNav .sn[data-card="chatalert"]{ display:none !important; }
+  html[data-view-screen="local"] #sideNav .sn[data-card="local"]{ display:flex !important; justify-content:center; align-items:center; text-align:center; }
+  html[data-view-screen="local"] #sideGrip{ z-index:6; }
+}
+
+@media (max-width:1060px){
+  html[data-view-screen="local"] #localView .stage-toolbar .local-top-ctl{
+    margin-left:auto; flex:none; display:flex; flex-direction:column; align-items:stretch; gap:6px;
+  }
+  html[data-view-screen="local"] #localView .stage-toolbar .local-top-ctl .pause-toggle{
+    position:static; flex:none; height:28px; margin:0; padding:0 8px 0 6px;
+  }
+  html[data-view-screen="local"] #localView .stage-toolbar .local-top-ctl #btnMute{
+    width:100%; height:28px; margin:0; padding:0 8px; font-size:11px; gap:5px;
+  }
+  html[data-view-screen="local"] #app{ display:none !important; }
+  html[data-view-screen="local"] #localView{ min-height:100%; }
+  html[data-view-screen="local"] #localView .layout{
+    display:flex; flex-direction:column; gap:14px; padding:14px 14px 16px;
+  }
+  html[data-view-screen="local"] #localView .stage-card{ width:100%; }
+  html[data-view-screen="local"] #localView .stage{ height:clamp(420px, calc(100dvh - 286px), 730px); }
+  #localView #localAlertCard{ display:block; }
+  #localView #localAlertCard .local-card-body{ display:flex; }
+}
+
+/* 修正：本地预警卡片的根变量样式不要继承页面的滚动/整屏高度 */
+#localAlertCard{
+  height:auto !important;
+  overflow:visible !important;
+}
+@media (min-width:1061px){
+  #localAlertCard > summary{ position:sticky; top:0; }
+}
+@media (max-width:1060px){
+  #localAlertCard > summary{ position:static; }
+  html[data-view-screen="local"] #localView .layout{ padding-bottom:72px; }
+}
+
+/* 本地预警屏隐藏星图舞台与活跃度条上的残留控件，只保留展开工具按钮 */
+@media (min-width:1061px){
+  html[data-view-screen="local"] #app #stage > *{ display:none !important; }
+  html[data-view-screen="local"] #app #stage > #toolsOpen:not([hidden]){
+    display:inline-flex !important; position:absolute; z-index:7;
+  }
+  html[data-view-screen="local"] #app #actLine,
+  html[data-view-screen="local"] #app > .promo{ display:none !important; }
+}
+
+/* 本地预警卡片紧凑排版：一屏显示完整操作与预警设置 */
+#localAlertCard .local-card-body{ gap:8px; padding:8px 11px 9px; }
+#localAlertCard .side-info{ padding:6px 9px 5px; }
+#localAlertCard .side-info .meta-row{ padding:2px 0; line-height:1.3; }
+#localAlertCard .side-info .meta-row + .meta-row{ margin-top:1px; padding-top:4px; }
+#localAlertCard .local-section{ gap:6px; padding-top:8px; }
+#localAlertCard .local-share-btn{ height:28px; }
+#localAlertCard .local-btn-row .btn{ height:26px; }
+#localAlertCard .local-power-toggle{ height:28px; }
+#localAlertCard .local-coords{ gap:5px 7px; }
+#localAlertCard .local-coords .coord input{ height:25px; }
+#localAlertCard .local-apply-btn{ height:26px; }
+#localAlertCard .local-section .side-section{ gap:5px; }
+#localAlertCard .local-section .side-section + .side-section{ padding-top:6px; }
+#localAlertCard .side-section .preview-row .btn{ height:26px; }
+#localAlertCard .side-section .side-desc{ font-size:10px; line-height:1.3; }
+#localAlertCard .side-usage{ padding:5px 8px; font-size:10.5px; line-height:1.4; }
+
+
+/* 侧栏折叠、舞台铺满后：四角角标保持固定，两个浮游图标收进右下角直角线内侧 */
+@media (min-width:1061px){
+  .wallet-layer .wallet-fab,
+  .wh-layer .wh-fab{
+    transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .12s,right .18s ease,bottom .18s ease;
+  }
+  #app.side-off ~ .wallet-layer .wallet-fab{ right:36px; bottom:42px; }
+  #app.side-off ~ .wh-layer .wh-fab{ right:86px; bottom:42px; }
+}
+
+/* 星图底部操作提示避开左下角角标，保持与舞台安全内边距一致 */
+#stage .hint{ left:32px; bottom:16px; }

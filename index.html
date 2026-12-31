@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050805">
+<title>EVE Web Assistant · EVE 离线工具站</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='6' fill='%2305100a' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%232bff8a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%232bff8a'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#040805; --panel:#07120b; --well:#030704;
+  --line:#1a3d28; --line-2:#2f6a45; --line-3:#4d9a6c;
+  --text:#c9ffdc; --text-2:#a7f4c0; --muted:#6cc28d; --muted-2:#48865f;
+  --pb:#2bff8a; --pb-2:#a6ffcb; --pb-ink:#03150a;
+  --glow:43,255,138; --data:#6ea8dc; --amber:#d39a45; --make:#6fd0c8;
+  --mono:"Cascadia Mono","Consolas","Courier New","Liberation Mono","DejaVu Sans Mono","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",monospace;
+  --fs-micro:10px; --fs-label:11px; --fs-body:13px; --fs-title:15px; --fs-h1:22px;
+}
+*{box-sizing:border-box}
+html{background:#050805;padding:20px;min-height:100%}
+body{
+  margin:0;min-height:calc(100vh - 40px);display:flex;flex-direction:column;
+  font-family:var(--mono);color:var(--text);font-size:var(--fs-body);line-height:1.65;
+  background:
+    radial-gradient(1000px 620px at 50% -6%,rgba(var(--glow),.14),transparent 62%),
+    radial-gradient(900px 620px at 50% 116%,rgba(var(--glow),.06),transparent 60%),
+    linear-gradient(180deg,#06100a 0%,#040805 55%,#030604 100%);
+  box-shadow:0 0 0 2px #465a4e,0 0 0 10px #1f2b24,0 0 0 11px #080c09,0 0 0 15px #16201a,0 28px 76px rgba(0,0,0,.92),inset 0 0 86px rgba(0,0,0,.5);
+  border-radius:8px;overflow:hidden;position:relative;-webkit-font-smoothing:antialiased;
+}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:5;
+  background:radial-gradient(ellipse at 50% 44%,rgba(0,0,0,0) 52%,rgba(0,0,0,.52) 100%),radial-gradient(120% 62% at 20% -4%,rgba(190,255,220,.07),transparent 46%)}
+a{color:inherit}
+.topbar{position:relative;z-index:2;display:flex;align-items:center;gap:12px;padding:14px 26px;border-bottom:1px solid var(--line-2);
+  background:linear-gradient(180deg,rgba(9,22,14,.98),rgba(4,10,6,.98))}
+.topbar::after{content:"";position:absolute;left:0;bottom:-1px;width:340px;max-width:70%;height:2px;background:linear-gradient(90deg,var(--pb),rgba(var(--glow),0));box-shadow:0 0 12px rgba(var(--glow),.8)}
+.emblem{flex:none;display:inline-flex;color:var(--pb);filter:drop-shadow(0 0 6px rgba(var(--glow),.55))}
+.brand-text{display:flex;flex-direction:column;min-width:0}
+.brand-kicker{font-size:var(--fs-micro);letter-spacing:.3em;color:var(--muted);white-space:nowrap;line-height:1.3}
+.brand-name{margin:0;font-size:18px;font-weight:800;letter-spacing:.16em;color:var(--pb-2);text-shadow:0 0 12px rgba(var(--glow),.7),0 0 2px rgba(var(--glow),.95);line-height:1.3;white-space:nowrap}
+.brand-name span{color:var(--pb)}
+.top-meta{margin-left:auto;display:flex;align-items:center;gap:9px;font-size:var(--fs-label);letter-spacing:.22em;color:var(--muted-2);white-space:nowrap}
+.top-meta i{width:8px;height:8px;background:var(--pb);box-shadow:0 0 10px rgba(var(--glow),.95);display:block}
+main{position:relative;z-index:1;flex:1;width:min(1040px,100%);margin:0 auto;padding:30px 22px 18px;display:flex;flex-direction:column;justify-content:center}
+.intro{text-align:center;margin-bottom:22px}
+.intro h1{margin:0 0 6px;font-size:var(--fs-h1);letter-spacing:.12em;color:#dcffe9;text-shadow:0 0 12px rgba(var(--glow),.5)}
+.intro p{margin:0;color:#8fd0a8;font-size:var(--fs-body)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{position:relative;display:flex;flex-direction:column;gap:10px;padding:18px 18px 16px;border-radius:16px;border:1px solid var(--line-2);
+  background:linear-gradient(180deg,#07120b 0%,#050c07 100%);
+  box-shadow:inset 0 0 34px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.8),0 0 22px rgba(var(--glow),.07);
+  text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
+.card:hover{border-color:var(--lc,var(--pb));box-shadow:inset 0 0 34px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.8),0 0 28px color-mix(in srgb,var(--lc,var(--pb)) 26%,transparent);transform:translateY(-1px)}
+.card:focus-visible{outline:2px solid var(--lc,var(--pb));outline-offset:3px}
+.card-map{--lc:var(--data)}
+.card-alert{--lc:var(--amber)}
+.card-head{display:flex;align-items:center;gap:9px;padding-bottom:9px;border-bottom:1px solid var(--line-2);position:relative}
+.card-head::before{content:"";position:absolute;left:-18px;top:-1px;bottom:-1px;width:3px;background:var(--lc);box-shadow:0 0 10px color-mix(in srgb,var(--lc) 70%,transparent)}
+.card-ico{display:inline-flex;color:var(--lc);filter:drop-shadow(0 0 4px color-mix(in srgb,var(--lc) 50%,transparent))}
+.card h2{margin:0;font-size:var(--fs-title);font-weight:800;letter-spacing:.14em;color:#dcffe9}
+.card-tag{margin-left:auto;font-size:var(--fs-micro);letter-spacing:.1em;color:var(--muted);border:1px solid var(--line-2);border-radius:4px;padding:2px 6px;background:var(--well)}
+.card p{margin:0;color:var(--muted);font-size:var(--fs-body);line-height:1.7}
+.card ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;color:var(--text-2);font-size:12px}
+.card li{display:flex;gap:7px;align-items:flex-start}
+.card li::before{content:"▸";color:var(--lc);flex:none}
+.card-btn{margin-top:6px;align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:6px 16px;border-radius:7px;border:1px solid color-mix(in srgb,var(--lc) 60%,#0e2116);
+  color:color-mix(in srgb,var(--lc) 80%,#e9fff2);background:color-mix(in srgb,var(--lc) 10%,transparent);font-size:var(--fs-body);font-weight:700;letter-spacing:.08em;
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 65%,transparent);transition:background .15s,color .15s,border-color .15s}
+.card:hover .card-btn{background:color-mix(in srgb,var(--lc) 20%,#06100a);border-color:var(--lc);color:#fff}
+.page-foot{position:relative;z-index:1;margin:0;padding:12px 22px 14px;border-top:1px solid var(--line-2);background:#050c07;color:var(--muted-2);font-size:var(--fs-label);text-align:center;line-height:1.7}
+.page-foot b{color:var(--muted)}
+@media (max-width:760px){
+  html{padding:8px}
+  body{min-height:calc(100vh - 16px)}
+  .topbar{padding:10px 14px}
+  .top-meta{display:none}
+  .brand-kicker{display:none}
+  .brand-name{font-size:16px}
+  main{padding:18px 14px 12px;justify-content:flex-start}
+  .cards{grid-template-columns:1fr}
+  .card-head::before{left:-18px}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <span class="emblem" aria-hidden="true">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
+      <circle cx="18" cy="18" r="12.3" stroke="currentColor" stroke-width="4.2" stroke-dasharray="4.6 2.4"/>
+      <circle cx="18" cy="18" r="9.2" stroke="currentColor" stroke-width="1.3"/>
+      <ellipse cx="18" cy="18" rx="10.6" ry="3.6" stroke="currentColor" stroke-width="1.1" transform="rotate(-28 18 18)" opacity=".75"/>
+      <ellipse cx="18" cy="18" rx="10.6" ry="3.6" stroke="currentColor" stroke-width="1.1" transform="rotate(28 18 18)" opacity=".75"/>
+      <circle cx="18" cy="18" r="2.4" fill="currentColor"/>
+    </svg>
+  </span>
+  <div class="brand-text">
+    <span class="brand-kicker">VAULT-TEC · ROBCO TERMLINK</span>
+    <h1 class="brand-name">EVE Web Assistant <span>· 离线工具站</span></h1>
+  </div>
+  <span class="top-meta"><i></i>LOCAL TOOLKIT</span>
+</header>
+
+<main>
+  <div class="intro">
+    <h1>两个网站，离线可用</h1>
+    <p>纯静态页面，无需后端；直接部署到 GitHub Pages 或任意静态托管即可使用。</p>
+  </div>
+  <div class="cards">
+    <a class="card card-map" href="map/">
+      <div class="card-head">
+        <span class="card-ico" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="M2 4.5 6 2.5l4 2 4-2v9l-4 2-4-2-4 2v-9z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6 2.5v9M10 4.5v9" stroke="currentColor" stroke-width="1.2"/></svg>
+        </span>
+        <h2>地图 · 星系预警</h2>
+        <span class="card-tag">map/</span>
+      </div>
+      <p>EVE 中文离线地图与路线规划工具，保留 Pip-Boy 绿色机壳风格，整合频道预警、收支助手与塌洞助手。</p>
+      <ul>
+        <li>星图、路线、跳跃规划、虫洞链与实时击杀</li>
+        <li>频道预警：本地 Chatlogs 文件夹授权与范围提醒</li>
+        <li>右下角浮游窗：收支助手、塌洞助手</li>
+      </ul>
+      <span class="card-btn">进入地图站 →</span>
+    </a>
+
+    <a class="card card-alert" href="alert/">
+      <div class="card-head">
+        <span class="card-ico" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="13" stroke="currentColor" stroke-width="2.2"/><circle cx="18" cy="18" r="8.2" stroke="currentColor" stroke-width="1.3" opacity=".45"/><path d="M18 4.6v3.6M18 27.8v3.6M4.6 18h3.6M27.8 18h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".85"/><path d="M18 18 28.6 10.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="24.4" cy="13.5" r="2.15" fill="#ff5a4a" stroke="#2a0b08" stroke-width=".55"/></svg>
+        </span>
+        <h2>本地识别预警</h2>
+        <span class="card-tag">alert/</span>
+      </div>
+      <p>共享 EVE 窗口并框选本地频道图标列，通过 OCR 识别红色敌对飞行员，出现立即响铃；识别全程在本机浏览器完成。</p>
+      <ul>
+        <li>窗口画面共享 + 图标列框选 + 声音/音量/灵敏度设置</li>
+        <li>顶部入口与右下角浮游窗：收支助手、塌洞助手</li>
+        <li>支持一键跳转到地图站，工具状态在本机共享</li>
+      </ul>
+      <span class="card-btn">进入预警站 →</span>
+    </a>
+  </div>
+</main>
+
+<footer class="page-foot">
+  <b>本地优先：</b>地图数据、钱包记录与历史、浮游窗位置均保存在浏览器本机；频道预警画面不会上传。仅在收支助手中启用垃圾估价时访问 EVE 公开市场接口。
+</footer>
+</body>
+</html>

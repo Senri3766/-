@@ -185,7 +185,6 @@ html:not([data-view-screen="local"]) #localAlertCard{ display:none !important; }
   html[data-view-screen="local"] #app #stage > #toolsOpen:not([hidden]){
     display:inline-flex !important; position:absolute; z-index:7;
   }
-  html[data-view-screen="local"] #app #actLine,
   html[data-view-screen="local"] #app > .promo{ display:none !important; }
 }
 

@@ -276,9 +276,38 @@
     }
   }
 
+  /* 从虫洞链 / 虫洞表进入本地预警前，先让星图退出子视图；
+     否则子视图仍显示在舞台上，会盖住或挤偏本地预警覆盖层 */
+  function leaveSubViewForLocal(){
+    var hasSub = view === 'chain' || view === 'wh' ||
+      (app && (app.classList.contains('v-util') || app.classList.contains('v-chain') || app.classList.contains('v-mkt')));
+    if(!hasSub) return;
+    var mapBtn = mapSw && mapSw.querySelector('button[data-sub="map"]');
+    if(mapBtn){
+      try { mapBtn.click(); } catch(e){}
+    }
+    view = 'map';
+    setScreenAttr();
+    syncViewTabs('map');
+  }
+
+  /* 打开星域活跃度详情：本地预警下不切换预警模式，仍保留本地识别，
+     只退出本地覆盖层并用星图容器承载活跃度页面 */
+  function openActivity(){
+    if(isPhoneView()) return;
+    showMapView('wh');
+    setTimeout(function(){
+      view = 'map';
+      setScreenAttr();
+      syncViewTabs('');
+      if(window.WCUtil && window.WCUtil.show) window.WCUtil.show('act');
+    }, 40);
+  }
+
   function showLocalView(){
     if(!localView) return;
     if(pendingSubTimer){ clearTimeout(pendingSubTimer); pendingSubTimer = 0; }
+    leaveSubViewForLocal();
     var wasLocal = (view === 'local');
     if(!wasLocal && !isMobileLayout()){
       var cur = activeStarTab();
@@ -604,6 +633,7 @@
       }
       if(sub === 'local'){ if(mode === 'local') showLocalView(); } else showMapView(sub);
     },
+    openActivity: openActivity,
     _debug: { applyMode: applyMode, peers: peers, checkPeers: checkPeers }
   };
 
